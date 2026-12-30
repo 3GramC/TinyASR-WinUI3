@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "VoiceToText (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "VoiceToText (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}
