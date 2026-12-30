@@ -13,20 +13,21 @@ public sealed class AppSettings
     public string Language { get; set; } = "fa";
 
     /// <summary>
-    /// Model pack identifier used for downloading/loading (e.g. "en-fa", "fa").
+    /// Model pack identifier used for loading (e.g. "en-fa", "fr-de").
     /// When null or empty, the language code is used as the pack identifier.
     /// </summary>
     public string? ModelPack { get; set; }
 
     /// <summary>
-    /// Directory used to cache downloaded model files.
-    /// If null, ModelManager falls back to the default LocalAppData path.
+    /// Directory containing bundled model files.
+    /// When null, ModelManager resolves the default bundled directory
+    /// (ApplicationDirectory/tinyasr-models).
     /// </summary>
     public string? ModelCachePath { get; set; }
 
     /// <summary>
-    /// When true, ModelManager is not allowed to download models from the internet
-    /// and only loads models already present in ModelCachePath.
+    /// When true, no model downloads are attempted and only bundled/local models
+    /// are used. Default is true so the application works fully offline.
     /// </summary>
-    public bool OfflineMode { get; set; }
+    public bool OfflineMode { get; set; } = true;
 }

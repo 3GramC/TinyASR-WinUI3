@@ -13,17 +13,16 @@ public static class LanguageCatalog
         new LanguageOption { Code = AutoCode, DisplayName = "Auto-detect", ModelPack = AutoCode },
         new LanguageOption { Code = "fa", DisplayName = "Persian (فارسی)", ModelPack = "en-fa" },
         new LanguageOption { Code = "en", DisplayName = "English", ModelPack = "en-fa" },
-        new LanguageOption { Code = "ar", DisplayName = "Arabic (العربية)", ModelPack = "ar" },
-        new LanguageOption { Code = "ru", DisplayName = "Russian (Русский)", ModelPack = "en-ru-uk" },
         new LanguageOption { Code = "de", DisplayName = "German (Deutsch)", ModelPack = "fr-de" },
         new LanguageOption { Code = "fr", DisplayName = "French (Français)", ModelPack = "fr-de" },
-        new LanguageOption { Code = "es", DisplayName = "Spanish (Español)", ModelPack = "en-es-it-pt" },
-        new LanguageOption { Code = "it", DisplayName = "Italian (Italiano)", ModelPack = "en-es-it-pt" },
-        new LanguageOption { Code = "pt", DisplayName = "Portuguese (Português)", ModelPack = "en-es-it-pt" },
-        new LanguageOption { Code = "tr", DisplayName = "Turkish (Türkçe)", ModelPack = "tr-az" },
+        new LanguageOption { Code = "ru", DisplayName = "Russian (Русский)", ModelPack = "en-ru-uk" },
+        new LanguageOption { Code = "uk", DisplayName = "Ukrainian (Українська)", ModelPack = "en-ru-uk" },
         new LanguageOption { Code = "zh", DisplayName = "Chinese (中文)", ModelPack = "zh" },
         new LanguageOption { Code = "ja", DisplayName = "Japanese (日本語)", ModelPack = "ja" },
-        new LanguageOption { Code = "ko", DisplayName = "Korean (한국어)", ModelPack = "ko" }
+        new LanguageOption { Code = "ko", DisplayName = "Korean (한국어)", ModelPack = "ko" },
+        new LanguageOption { Code = "es", DisplayName = "Spanish (Español)", ModelPack = "en-es-it-pt" },
+        new LanguageOption { Code = "pt", DisplayName = "Portuguese (Português)", ModelPack = "en-es-it-pt" },
+        new LanguageOption { Code = "it", DisplayName = "Italian (Italiano)", ModelPack = "en-es-it-pt" }
     };
 
     public static bool IsAuto(string? code) =>
@@ -46,7 +45,7 @@ public static class LanguageCatalog
         {
             if (IsAuto(option.Code))
             {
-                option.IsDownloaded = true;
+                option.IsDownloaded = File.Exists(Path.Combine(cachePath, "tinylid.bin.gz"));
                 continue;
             }
 

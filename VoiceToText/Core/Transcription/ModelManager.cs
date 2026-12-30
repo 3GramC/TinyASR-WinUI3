@@ -10,7 +10,7 @@ namespace VoiceToText.Core.Transcription;
 /// <summary>
 /// Default implementation of <see cref="IModelManager"/>.
 /// Ensures the recognition model is available locally before transcription.
-/// Handles cache directory resolution, offline mode, and auto-detect mode.
+/// Handles bundled model directory resolution, offline mode, and auto-detect mode.
 /// </summary>
 public sealed class ModelManager : IModelManager
 {
@@ -36,7 +36,7 @@ public sealed class ModelManager : IModelManager
         var isAuto = LanguageCatalog.IsAuto(language);
 
         var modelPack = string.IsNullOrWhiteSpace(settings.ModelPack)
-            ? (isAuto ? LanguageCatalog.AutoCode : language)
+            ? ResolveModelPack(language)
             : settings.ModelPack.Trim();
 
         var cachePath = ResolveCachePath(settings);
@@ -45,13 +45,18 @@ public sealed class ModelManager : IModelManager
         {
             if (isAuto)
             {
-                // In offline auto mode, verify the cache directory exists.
-                // The library will use whatever language models are cached
-                // and tinylid for detection.
+                // In offline auto mode, verify the model directory and tinylid exist.
                 if (!Directory.Exists(cachePath))
                 {
                     return ModelPreparationResult.Failure(
-                        $"Model cache directory does not exist: {cachePath}");
+                        $"Model directory does not exist: {cachePath}");
+                }
+
+                var tinylidPath = Path.Combine(cachePath, "tinylid.bin.gz");
+                if (!File.Exists(tinylidPath))
+                {
+                    return ModelPreparationResult.Failure(
+                        $"Auto-detect model (tinylid.bin.gz) was not found in: {cachePath}");
                 }
 
                 return ModelPreparationResult.Success(cachePath, wasDownloaded: false);
@@ -77,7 +82,8 @@ public sealed class ModelManager : IModelManager
     }
 
     /// <summary>
-    /// Resolves the cache directory from settings or falls back to LocalAppData.
+    /// Resolves the model directory from settings or falls back to the folder
+    /// next to the application executable.
     /// </summary>
     private static string ResolveCachePath(AppSettings settings)
     {
@@ -86,14 +92,11 @@ public sealed class ModelManager : IModelManager
             return settings.ModelCachePath.Trim();
         }
 
-        var localAppData = Environment.GetFolderPath(
-            Environment.SpecialFolder.LocalApplicationData);
-
-        return Path.Combine(localAppData, "VoiceToText", ModelsFolderName);
+        return Path.Combine(AppContext.BaseDirectory, ModelsFolderName);
     }
 
     /// <summary>
-    /// In offline mode, verifies that model files already exist in the cache.
+    /// In offline mode, verifies that model files already exist in the directory.
     /// </summary>
     private static ModelPreparationResult CheckLocalAvailability(
         string cachePath,
@@ -103,7 +106,7 @@ public sealed class ModelManager : IModelManager
         if (!Directory.Exists(cachePath))
         {
             return ModelPreparationResult.Failure(
-                $"Model cache directory does not exist: {cachePath}");
+                $"Model directory does not exist: {cachePath}");
         }
 
         var candidates = new[]
@@ -124,6 +127,22 @@ public sealed class ModelManager : IModelManager
 
         return ModelPreparationResult.Failure(
             $"No model file found for pack '{modelPack}' or language '{language}' " +
-            $"in cache directory: {cachePath}");
+            $"in directory: {cachePath}");
+    }
+
+    /// <summary>
+    /// Maps a language code to the corresponding TinyASR model pack name.
+    /// </summary>
+    private static string ResolveModelPack(string language)
+    {
+        return language.ToLowerInvariant() switch
+        {
+            "fa" => "en-fa",
+            "en" => "en-fa",
+            "ru" or "uk" => "en-ru-uk",
+            "de" or "fr" => "fr-de",
+            "es" or "it" or "pt" => "en-es-it-pt",
+            _ => language
+        };
     }
 }

@@ -1,10 +1,12 @@
 using System;
+using System.IO;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using VoiceToText.Core.Audio;
 using VoiceToText.Core.Export;
 using VoiceToText.Core.Transcription;
 using VoiceToText.Infrastructure;
+using VoiceToText.Models;
 using VoiceToText.ViewModels;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
@@ -20,6 +22,9 @@ public sealed partial class MainPage : Page
 {
     public MainViewModel ViewModel { get; }
 
+    private static string ModelDirectory =>
+        Path.Combine(AppContext.BaseDirectory, "tinyasr-models");
+
     public MainPage()
     {
         InitializeComponent();
@@ -29,7 +34,7 @@ public sealed partial class MainPage : Page
         var transcriptionService = new TinyAsrTranscriptionService();
         var exportService = new TxtExportService();
         var settingsService = new SettingsService();
-        var modelCatalogService = new ModelCatalogService();
+        var modelCatalogService = new ModelCatalogService(ModelDirectory);
 
         ViewModel = new MainViewModel(
             validator,
@@ -44,6 +49,9 @@ public sealed partial class MainPage : Page
 
     private async void OnPageLoaded(object sender, RoutedEventArgs e)
     {
+        // Refresh bundled model availability in the UI.
+        LanguageCatalog.RefreshDownloadStates(ModelDirectory);
+
         await ViewModel.LoadModelCatalogAsync();
     }
 

@@ -51,3 +51,11 @@ Thumbs.db
 # Rider / VS Code
 .idea/
 .vscode/
+# Ignore model binaries anywhere under tinyasr-models
+**/tinyasr-models/*.tzf.gz
+**/tinyasr-models/*.tzf
+**/tinyasr-models/*.onnx.gz
+**/tinyasr-models/*.bin.gz
+
+# Keep the README tracked
+!**/tinyasr-models/README.md

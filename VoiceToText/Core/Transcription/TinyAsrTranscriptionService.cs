@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Telegram.TinyASR;
@@ -11,6 +12,7 @@ namespace VoiceToText.Core.Transcription;
 /// <summary>
 /// Default implementation of <see cref="ITranscriptionService"/>.
 /// Supports both fixed-language recognition and automatic language detection.
+/// Works fully offline using bundled model packs.
 /// </summary>
 public sealed class TinyAsrTranscriptionService : ITranscriptionService, IDisposable
 {
@@ -103,8 +105,9 @@ public sealed class TinyAsrTranscriptionService : ITranscriptionService, IDispos
 
             var options = new TinyAsrOptions
             {
-                ModelPack = language,
-                Language = language
+                ModelPack = ResolveModelPack(language),
+                Language = language,
+                AutoDownloadModels = false
             };
 
             _recognizer = await TinyAsrRecognizer.CreateAsync(options);
@@ -133,13 +136,34 @@ public sealed class TinyAsrTranscriptionService : ITranscriptionService, IDispos
                 return _autoRecognizer;
             }
 
-            _autoRecognizer = await TinyAsrAutoRecognizer.CreateAsync();
+            var autoOptions = new TinyAsrAutoOptions
+            {
+                AutoDownloadModels = false
+            };
+
+            _autoRecognizer = await TinyAsrAutoRecognizer.CreateAsync(autoOptions);
             return _autoRecognizer;
         }
         finally
         {
             _initLock.Release();
         }
+    }
+
+    /// <summary>
+    /// Maps a language code to the corresponding TinyASR model pack name.
+    /// </summary>
+    private static string ResolveModelPack(string language)
+    {
+        return language.ToLowerInvariant() switch
+        {
+            "fa" => "en-fa",
+            "en" => "en-fa",
+            "ru" or "uk" => "en-ru-uk",
+            "de" or "fr" => "fr-de",
+            "es" or "it" or "pt" => "en-es-it-pt",
+            _ => language
+        };
     }
 
     /// <inheritdoc />

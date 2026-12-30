@@ -36,11 +36,7 @@
             <Setter Property="CornerRadius" Value="8"/>
         </Style>
 
-        <!--
-            Blue accent button.
-            Custom template so the accent color is preserved on hover/press
-            (the default template would replace it with a gray hover state).
-        -->
+        <!-- Blue accent button with preserved accent on hover/press -->
         <Style x:Key="AccentButtonStyle" TargetType="Button">
             <Setter Property="Background" Value="{StaticResource AccentBlueBrush}"/>
             <Setter Property="Foreground" Value="#FFFFFF"/>
@@ -124,18 +120,14 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- ==================================================== -->
-        <!-- Main area: sidebar + content                         -->
-        <!-- ==================================================== -->
+        <!-- Main area: sidebar + content -->
         <Grid Grid.Row="0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="280"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- ==================================================== -->
-            <!-- Left sidebar                                         -->
-            <!-- ==================================================== -->
+            <!-- Left sidebar -->
             <Border
                 Grid.Column="0"
                 Background="{StaticResource CardBackgroundBrush}"
@@ -180,40 +172,40 @@
                                         </Grid.ColumnDefinitions>
 
                                         <TextBlock
-                    Grid.Column="0"
-                    Text="{x:Bind DisplayName}"
-                    VerticalAlignment="Center"/>
+                                            Grid.Column="0"
+                                            Text="{x:Bind DisplayName}"
+                                            VerticalAlignment="Center"/>
 
                                         <!-- Installed: blue check mark, not clickable -->
                                         <FontIcon
-                    Grid.Column="1"
-                    Glyph="&#xE73E;"
-                    FontSize="14"
-                    Foreground="{StaticResource AccentBlueBrush}"
-                    Visibility="{x:Bind IsDownloaded, Converter={StaticResource BoolToVisibilityConverter}}"
-                    IsHitTestVisible="False"/>
+                                            Grid.Column="1"
+                                            Glyph="&#xE73E;"
+                                            FontSize="14"
+                                            Foreground="{StaticResource AccentBlueBrush}"
+                                            Visibility="{x:Bind IsDownloaded, Converter={StaticResource BoolToVisibilityConverter}}"
+                                            IsHitTestVisible="False"/>
 
-                                        <!-- Not installed: download arrow, clickable area -->
+                                        <!-- Not installed: check local model availability -->
                                         <Button
-                    Grid.Column="2"
-                    Background="Transparent"
-                    BorderThickness="0"
-                    Padding="4"
-                    Command="{Binding ElementName=ThisPage, Path=ViewModel.DownloadLanguageModelCommand}"
-                    CommandParameter="{x:Bind}"
-                    Visibility="{x:Bind IsDownloaded, Converter={StaticResource InverseBoolToVisibilityConverter}}"
-                    ToolTipService.ToolTip="Download model">
+                                            Grid.Column="2"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            Padding="4"
+                                            Command="{Binding ElementName=ThisPage, Path=ViewModel.DownloadLanguageModelCommand}"
+                                            CommandParameter="{x:Bind}"
+                                            Visibility="{x:Bind IsDownloaded, Converter={StaticResource InverseBoolToVisibilityConverter}}"
+                                            ToolTipService.ToolTip="Check local model">
                                             <Grid>
                                                 <FontIcon
-                            Glyph="&#xE896;"
-                            FontSize="14"
-                            Foreground="{StaticResource DownloadIconBrush}"
-                            Visibility="{x:Bind IsDownloading, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                                                    Glyph="&#xE896;"
+                                                    FontSize="14"
+                                                    Foreground="{StaticResource DownloadIconBrush}"
+                                                    Visibility="{x:Bind IsDownloading, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
                                                 <ProgressRing
-                            Width="16"
-                            Height="16"
-                            IsActive="{x:Bind IsDownloading, Mode=OneWay}"
-                            Visibility="{x:Bind IsDownloading, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                    Width="16"
+                                                    Height="16"
+                                                    IsActive="{x:Bind IsDownloading, Mode=OneWay}"
+                                                    Visibility="{x:Bind IsDownloading, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                             </Grid>
                                         </Button>
                                     </Grid>
@@ -268,9 +260,7 @@
                 </Grid>
             </Border>
 
-            <!-- ==================================================== -->
-            <!-- Main content                                         -->
-            <!-- ==================================================== -->
+            <!-- Main content -->
             <Grid Grid.Column="1" Padding="24,20" RowSpacing="14">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -278,7 +268,7 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <!-- ============ Audio input section ============ -->
+                <!-- Audio input section -->
                 <Grid Grid.Row="0" ColumnSpacing="16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -356,7 +346,7 @@
                             </StackPanel>
                         </Button>
 
-                        <!-- Selected file path (kept from the previous layout) -->
+                        <!-- Selected file path -->
                         <TextBlock
                             Text="{x:Bind ViewModel.SelectedFilePath, Mode=OneWay, TargetNullValue='No file selected'}"
                             FontSize="12"
@@ -365,7 +355,7 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- Error message (kept from the previous layout) -->
+                <!-- Error message -->
                 <TextBlock
                     Grid.Row="1"
                     Text="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
@@ -373,7 +363,7 @@
                     Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                     TextWrapping="Wrap"/>
 
-                <!-- ============ Transcription result section ============ -->
+                <!-- Transcription result section -->
                 <Border Grid.Row="2" Style="{StaticResource CardBorderStyle}">
                     <Grid>
                         <Grid.RowDefinitions>
@@ -416,7 +406,7 @@
                                         </StackPanel>
                                     </Button>
 
-                                    <!-- Save (split button leaves room for future export formats) -->
+                                    <!-- Save -->
                                     <SplitButton
                                         x:Name="SaveButton"
                                         Click="OnSaveTxtClick"
@@ -489,9 +479,7 @@
             </Grid>
         </Grid>
 
-        <!-- ==================================================== -->
-        <!-- Bottom status bar                                    -->
-        <!-- ==================================================== -->
+        <!-- Bottom status bar -->
         <Border
             Grid.Row="1"
             Background="{StaticResource CardBackgroundBrush}"

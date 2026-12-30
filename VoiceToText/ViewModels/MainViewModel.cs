@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -144,7 +145,8 @@ public partial class MainViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Downloads the model for a specific language option.
+    /// Checks whether the bundled model for a language option exists locally.
+    /// No download is attempted; models must be shipped with the application.
     /// </summary>
     [RelayCommand]
     private async Task DownloadLanguageModelAsync(LanguageOption? option)
@@ -157,25 +159,28 @@ public partial class MainViewModel : ViewModelBase
         option.IsDownloading = true;
         try
         {
-            // Resolve the model pack; fall back to the language code when empty.
-            var pack = string.IsNullOrWhiteSpace(option.ModelPack)
-                ? option.Code
-                : option.ModelPack;
-
-            // Trigger download by creating a recognizer for this language.
-            // The library downloads the model automatically if missing.
-            var options = new TinyAsrOptions
+            await Task.Run(() =>
             {
-                ModelPack = pack,
-                Language = option.Code
-            };
+                var pack = string.IsNullOrWhiteSpace(option.ModelPack)
+                    ? option.Code
+                    : option.ModelPack;
 
-            using var recognizer = await TinyAsrRecognizer.CreateAsync(options);
+                var modelDir = Path.Combine(AppContext.BaseDirectory, "tinyasr-models");
+                var modelPath = Path.Combine(modelDir, $"{pack}.tzf.gz");
+                var modelPathUncompressed = Path.Combine(modelDir, $"{pack}.tzf");
+
+                if (!File.Exists(modelPath) && !File.Exists(modelPathUncompressed))
+                {
+                    throw new FileNotFoundException(
+                        $"Model file for '{pack}' was not found in: {modelDir}");
+                }
+            });
+
             option.IsDownloaded = true;
         }
         catch (Exception ex)
         {
-            ErrorMessage = $"Failed to download model for {option.DisplayName}: {ex.Message}";
+            ErrorMessage = $"Model for {option.DisplayName} is not available: {ex.Message}";
         }
         finally
         {
@@ -185,6 +190,7 @@ public partial class MainViewModel : ViewModelBase
 
     /// <summary>
     /// Installs a model pack that is not yet cached locally.
+    /// Kept for compatibility; in offline mode this only verifies local files.
     /// </summary>
     [RelayCommand]
     private async Task InstallModelAsync(ModelPackInfo? pack)
@@ -195,7 +201,7 @@ public partial class MainViewModel : ViewModelBase
         }
 
         IsBusy = true;
-        ModelInstallStatus = $"Installing {pack.DisplayName}...";
+        ModelInstallStatus = $"Checking {pack.DisplayName}...";
 
         try
         {
@@ -249,6 +255,7 @@ public partial class MainViewModel : ViewModelBase
             var languageCode = SelectedLanguage?.Code ?? LanguageCatalog.AutoCode;
             settings.Language = languageCode;
             settings.ModelPack = SelectedLanguage?.ModelPack;
+            settings.OfflineMode = true;
 
             var modelResult = await _modelManager.EnsureReadyAsync(settings, ct);
             if (!modelResult.IsSuccess)
