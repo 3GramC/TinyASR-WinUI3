@@ -10,17 +10,19 @@ namespace VoiceToText.Core.Transcription;
 
 /// <summary>
 /// Default implementation of <see cref="ITranscriptionService"/>.
-/// Wraps the TinyASR recognizer and converts supported audio files into text.
+/// Supports both fixed-language recognition and automatic language detection.
 /// </summary>
 public sealed class TinyAsrTranscriptionService : ITranscriptionService, IDisposable
 {
     private TinyAsrRecognizer? _recognizer;
+    private TinyAsrAutoRecognizer? _autoRecognizer;
+    private string? _recognizerLanguage;
     private readonly SemaphoreSlim _initLock = new(1, 1);
 
     /// <inheritdoc />
     public async Task<TranscriptionResult> TranscribeAsync(
         string filePath,
-        string language,
+        string? language,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -32,9 +34,27 @@ public sealed class TinyAsrTranscriptionService : ITranscriptionService, IDispos
                 "File path is empty.");
         }
 
+        var isAuto = LanguageCatalog.IsAuto(language) || string.IsNullOrWhiteSpace(language);
+
         try
         {
-            var recognizer = await GetOrCreateRecognizerAsync(language, cancellationToken);
+            if (isAuto)
+            {
+                var auto = await GetOrCreateAutoRecognizerAsync(cancellationToken);
+
+                var autoResult = await auto.TranscribeFileAsync(
+                    filePath,
+                    language: null,
+                    cancellationToken: cancellationToken);
+
+                return TranscriptionResult.Success(
+                    autoResult.Text ?? string.Empty,
+                    filePath,
+                    autoResult.Language ?? LanguageCatalog.AutoCode);
+            }
+
+            var lang = language!.Trim();
+            var recognizer = await GetOrCreateRecognizerAsync(lang, cancellationToken);
 
             var result = await recognizer.TranscribeFileAsync(
                 filePath,
@@ -43,7 +63,7 @@ public sealed class TinyAsrTranscriptionService : ITranscriptionService, IDispos
             return TranscriptionResult.Success(
                 result.Text ?? string.Empty,
                 filePath,
-                string.IsNullOrWhiteSpace(language) ? "fa" : language);
+                lang);
         }
         catch (OperationCanceledException)
         {
@@ -59,14 +79,12 @@ public sealed class TinyAsrTranscriptionService : ITranscriptionService, IDispos
         }
     }
 
-    /// <summary>
-    /// Lazily creates and caches a TinyASR recognizer instance.
-    /// </summary>
     private async Task<TinyAsrRecognizer> GetOrCreateRecognizerAsync(
         string language,
         CancellationToken cancellationToken)
     {
-        if (_recognizer is not null)
+        if (_recognizer is not null &&
+            string.Equals(_recognizerLanguage, language, StringComparison.OrdinalIgnoreCase))
         {
             return _recognizer;
         }
@@ -74,21 +92,49 @@ public sealed class TinyAsrTranscriptionService : ITranscriptionService, IDispos
         await _initLock.WaitAsync(cancellationToken);
         try
         {
-            if (_recognizer is not null)
+            if (_recognizer is not null &&
+                string.Equals(_recognizerLanguage, language, StringComparison.OrdinalIgnoreCase))
             {
                 return _recognizer;
             }
 
-            var lang = string.IsNullOrWhiteSpace(language) ? "fa" : language.Trim();
+            _recognizer?.Dispose();
+            _recognizer = null;
 
             var options = new TinyAsrOptions
             {
-                ModelPack = lang,
-                Language = lang
+                ModelPack = language,
+                Language = language
             };
 
             _recognizer = await TinyAsrRecognizer.CreateAsync(options);
+            _recognizerLanguage = language;
             return _recognizer;
+        }
+        finally
+        {
+            _initLock.Release();
+        }
+    }
+
+    private async Task<TinyAsrAutoRecognizer> GetOrCreateAutoRecognizerAsync(
+        CancellationToken cancellationToken)
+    {
+        if (_autoRecognizer is not null)
+        {
+            return _autoRecognizer;
+        }
+
+        await _initLock.WaitAsync(cancellationToken);
+        try
+        {
+            if (_autoRecognizer is not null)
+            {
+                return _autoRecognizer;
+            }
+
+            _autoRecognizer = await TinyAsrAutoRecognizer.CreateAsync();
+            return _autoRecognizer;
         }
         finally
         {
@@ -100,7 +146,10 @@ public sealed class TinyAsrTranscriptionService : ITranscriptionService, IDispos
     public void Dispose()
     {
         _recognizer?.Dispose();
+        _autoRecognizer?.Dispose();
         _recognizer = null;
+        _autoRecognizer = null;
+        _recognizerLanguage = null;
         _initLock.Dispose();
     }
 }

@@ -1,4 +1,7 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -11,7 +14,7 @@ namespace VoiceToText.ViewModels;
 
 /// <summary>
 /// View model for the main page.
-/// Coordinates validation, transcription, and TXT export.
+/// Coordinates validation, transcription, language selection, and model management.
 /// </summary>
 public partial class MainViewModel : ViewModelBase
 {
@@ -20,6 +23,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly ITranscriptionService _transcriptionService;
     private readonly ITextExportService _exportService;
     private readonly SettingsService _settingsService;
+    private readonly IModelCatalogService _modelCatalogService;
 
     private CancellationTokenSource? _cts;
 
@@ -28,14 +32,29 @@ public partial class MainViewModel : ViewModelBase
         IModelManager modelManager,
         ITranscriptionService transcriptionService,
         ITextExportService exportService,
-        SettingsService settingsService)
+        SettingsService settingsService,
+        IModelCatalogService modelCatalogService)
     {
         _validator = validator;
         _modelManager = modelManager;
         _transcriptionService = transcriptionService;
         _exportService = exportService;
         _settingsService = settingsService;
+        _modelCatalogService = modelCatalogService;
+
+        Languages = LanguageCatalog.All;
+        SelectedLanguage = LanguageCatalog.FindByCode("fa") ?? LanguageCatalog.All.First();
     }
+
+    /// <summary>
+    /// Available language options including auto-detect.
+    /// </summary>
+    public IReadOnlyList<LanguageOption> Languages { get; }
+
+    /// <summary>
+    /// Known model packs with their installation state.
+    /// </summary>
+    public ObservableCollection<ModelPackInfo> ModelPacks { get; } = new();
 
     [ObservableProperty]
     private string? _selectedFilePath;
@@ -55,6 +74,18 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     private bool _hasResult;
 
+    [ObservableProperty]
+    private LanguageOption? _selectedLanguage;
+
+    [ObservableProperty]
+    private string? _detectedLanguage;
+
+    [ObservableProperty]
+    private bool _isLoadingModels;
+
+    [ObservableProperty]
+    private string? _modelInstallStatus;
+
     /// <summary>
     /// Called after the user picks a file from the picker.
     /// </summary>
@@ -64,6 +95,7 @@ public partial class MainViewModel : ViewModelBase
         ErrorMessage = null;
         StatusMessage = null;
         TranscribedText = string.Empty;
+        DetectedLanguage = null;
         HasResult = false;
 
         if (string.IsNullOrWhiteSpace(filePath))
@@ -83,6 +115,75 @@ public partial class MainViewModel : ViewModelBase
         StatusMessage = "File is ready for transcription.";
     }
 
+    /// <summary>
+    /// Loads the model catalog and refreshes installation states.
+    /// </summary>
+    [RelayCommand]
+    public async Task LoadModelCatalogAsync()
+    {
+        IsLoadingModels = true;
+        try
+        {
+            var packs = await _modelCatalogService.GetCatalogAsync();
+            ModelPacks.Clear();
+            foreach (var pack in packs)
+            {
+                ModelPacks.Add(pack);
+            }
+        }
+        catch (Exception ex)
+        {
+            ModelInstallStatus = $"Failed to load model list: {ex.Message}";
+        }
+        finally
+        {
+            IsLoadingModels = false;
+        }
+    }
+
+    /// <summary>
+    /// Installs a model pack that is not yet cached locally.
+    /// </summary>
+    [RelayCommand]
+    private async Task InstallModelAsync(ModelPackInfo? pack)
+    {
+        if (pack is null || pack.IsInstalled || IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        ModelInstallStatus = $"Installing {pack.DisplayName}...";
+
+        try
+        {
+            var success = await Task.Run(() =>
+                _modelCatalogService.InstallPackAsync(pack));
+
+            if (success)
+            {
+                ModelInstallStatus = $"{pack.DisplayName} installed.";
+                // Reload catalog so the UI reflects the updated IsInstalled state.
+                await LoadModelCatalogAsync();
+            }
+            else
+            {
+                ModelInstallStatus = $"Failed to install {pack.DisplayName}.";
+            }
+        }
+        catch (Exception ex)
+        {
+            ModelInstallStatus = $"Failed to install {pack.DisplayName}: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// Runs the full transcription pipeline for the selected file.
+    /// </summary>
     [RelayCommand]
     private async Task TranscribeAsync()
     {
@@ -94,6 +195,7 @@ public partial class MainViewModel : ViewModelBase
         IsBusy = true;
         ErrorMessage = null;
         StatusMessage = "Preparing model...";
+        DetectedLanguage = null;
         HasResult = false;
 
         _cts = new CancellationTokenSource();
@@ -102,6 +204,9 @@ public partial class MainViewModel : ViewModelBase
         try
         {
             var settings = await _settingsService.LoadAsync(ct);
+
+            var languageCode = SelectedLanguage?.Code ?? LanguageCatalog.AutoCode;
+            settings.Language = languageCode;
 
             var modelResult = await _modelManager.EnsureReadyAsync(settings, ct);
             if (!modelResult.IsSuccess)
@@ -113,10 +218,11 @@ public partial class MainViewModel : ViewModelBase
 
             StatusMessage = "Transcribing...";
 
-            var result = await _transcriptionService.TranscribeAsync(
-                SelectedFilePath!,
-                settings.Language,
-                ct);
+            var result = await Task.Run(() =>
+                _transcriptionService.TranscribeAsync(
+                    SelectedFilePath!,
+                    languageCode,
+                    ct), ct);
 
             if (!result.IsSuccess)
             {
@@ -127,6 +233,9 @@ public partial class MainViewModel : ViewModelBase
 
             TranscribedText = result.Text;
             HasResult = !string.IsNullOrWhiteSpace(result.Text);
+            DetectedLanguage = LanguageCatalog.IsAuto(languageCode)
+                ? result.Language
+                : languageCode;
             StatusMessage = "Transcription completed.";
         }
         catch (OperationCanceledException)

@@ -29,13 +29,22 @@ public sealed partial class MainPage : Page
         var transcriptionService = new TinyAsrTranscriptionService();
         var exportService = new TxtExportService();
         var settingsService = new SettingsService();
+        var modelCatalogService = new ModelCatalogService();
 
         ViewModel = new MainViewModel(
             validator,
             modelManager,
             transcriptionService,
             exportService,
-            settingsService);
+            settingsService,
+            modelCatalogService);
+
+        Loaded += OnPageLoaded;
+    }
+
+    private async void OnPageLoaded(object sender, RoutedEventArgs e)
+    {
+        await ViewModel.LoadModelCatalogAsync();
     }
 
     /// <summary>

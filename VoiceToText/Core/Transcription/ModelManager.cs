@@ -10,11 +10,11 @@ namespace VoiceToText.Core.Transcription;
 /// <summary>
 /// Default implementation of <see cref="IModelManager"/>.
 /// Ensures the recognition model is available locally before transcription.
-/// Handles cache directory resolution, offline mode, and download coordination.
+/// Handles cache directory resolution, offline mode, and auto-detect mode.
 /// </summary>
 public sealed class ModelManager : IModelManager
 {
-    private const string DefaultModelPack = "fa";
+    private const string DefaultLanguage = "fa";
     private const string ModelsFolderName = "tinyasr-models";
 
     /// <inheritdoc />
@@ -30,23 +30,38 @@ public sealed class ModelManager : IModelManager
         }
 
         var language = string.IsNullOrWhiteSpace(settings.Language)
-            ? DefaultModelPack
+            ? DefaultLanguage
             : settings.Language.Trim();
 
+        var isAuto = LanguageCatalog.IsAuto(language);
+
         var modelPack = string.IsNullOrWhiteSpace(settings.ModelPack)
-            ? language
+            ? (isAuto ? LanguageCatalog.AutoCode : language)
             : settings.ModelPack.Trim();
 
         var cachePath = ResolveCachePath(settings);
 
         if (settings.OfflineMode)
         {
+            if (isAuto)
+            {
+                // In offline auto mode, verify the cache directory exists.
+                // The library will use whatever language models are cached
+                // and tinylid for detection.
+                if (!Directory.Exists(cachePath))
+                {
+                    return ModelPreparationResult.Failure(
+                        $"Model cache directory does not exist: {cachePath}");
+                }
+
+                return ModelPreparationResult.Success(cachePath, wasDownloaded: false);
+            }
+
             return CheckLocalAvailability(cachePath, modelPack, language);
         }
 
-        // Online mode: the library itself handles downloading from Hugging Face
-        // when the model files are missing. We only need to ensure the cache
-        // directory exists and report the resolved path.
+        // Online mode: ensure the cache directory exists.
+        // The library itself handles downloading when model files are missing.
         try
         {
             Directory.CreateDirectory(cachePath);
@@ -91,12 +106,12 @@ public sealed class ModelManager : IModelManager
                 $"Model cache directory does not exist: {cachePath}");
         }
 
-        // The library stores model files as "<pack>.tzf" inside the cache.
-        // We check for a file matching the requested pack or language.
         var candidates = new[]
         {
             Path.Combine(cachePath, $"{modelPack}.tzf"),
-            Path.Combine(cachePath, $"{language}.tzf")
+            Path.Combine(cachePath, $"{modelPack}.tzf.gz"),
+            Path.Combine(cachePath, $"{language}.tzf"),
+            Path.Combine(cachePath, $"{language}.tzf.gz")
         };
 
         foreach (var candidate in candidates)
