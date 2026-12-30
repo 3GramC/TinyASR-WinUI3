@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8" ?>
 <Page
     x:Class="VoiceToText.Views.MainPage"
     x:Name="ThisPage"
@@ -5,176 +6,475 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:models="using:VoiceToText.Models"
     mc:Ignorable="d"
+    RequestedTheme="Light"
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
 
-    <Grid Padding="24" RowSpacing="12">
+    <Page.Resources>
+
+        <!-- ==================== Color palette (light theme, subtle blue accents) ==================== -->
+        <SolidColorBrush x:Key="AccentBlueBrush" Color="#0078D4"/>
+        <SolidColorBrush x:Key="AccentBlueHoverBrush" Color="#1A84D6"/>
+        <SolidColorBrush x:Key="AccentBluePressedBrush" Color="#005A9E"/>
+        <SolidColorBrush x:Key="CardBackgroundBrush" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="CardBorderBrush" Color="#E9E9E9"/>
+        <SolidColorBrush x:Key="SubtleTextBrush" Color="#757575"/>
+        <SolidColorBrush x:Key="GutterBackgroundBrush" Color="#FAFAFA"/>
+        <SolidColorBrush x:Key="LineNumberBrush" Color="#A8A8A8"/>
+        <SolidColorBrush x:Key="DropAreaBorderBrush" Color="#7FB2E5"/>
+        <SolidColorBrush x:Key="SuccessGreenBrush" Color="#0F7B0F"/>
+
+        <!-- ==================== Reusable styles ==================== -->
+
+        <!-- White card with a subtle border and rounded corners -->
+        <Style x:Key="CardBorderStyle" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource CardBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+
+        <!--
+            Blue accent button.
+            Custom template so the accent color is preserved on hover/press
+            (the default template would replace it with a gray hover state).
+        -->
+        <Style x:Key="AccentButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource AccentBlueBrush}"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="16,10"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <ContentPresenter
+                            x:Name="Root"
+                            Background="{TemplateBinding Background}"
+                            Foreground="{TemplateBinding Foreground}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal"/>
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="Root.Background" Value="{StaticResource AccentBlueHoverBrush}"/>
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="Root.Background" Value="{StaticResource AccentBluePressedBrush}"/>
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <VisualState.Setters>
+                                            <Setter Target="Root.Background" Value="#BDBDBD"/>
+                                            <Setter Target="Root.Foreground" Value="#F2F2F2"/>
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                        </ContentPresenter>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Standard secondary (outline) button -->
+        <Style x:Key="SecondaryButtonStyle" TargetType="Button">
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="16,10"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+        </Style>
+
+        <!-- Compact toolbar button -->
+        <Style x:Key="ToolbarButtonStyle" TargetType="Button">
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+
+        <!-- Small field label -->
+        <Style x:Key="FieldLabelStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="{StaticResource SubtleTextBrush}"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
+
+    </Page.Resources>
+
+    <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Title -->
-        <TextBlock
-            Grid.Row="0"
-            Text="Audio to Text (TinyASR)"
-            Style="{StaticResource TitleTextBlockStyle}"/>
+        <!-- ==================================================== -->
+        <!-- Main area: sidebar + content                         -->
+        <!-- ==================================================== -->
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="280"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
 
-        <!-- File selection and language area -->
-        <Border
-            Grid.Row="1"
-            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-            BorderThickness="1"
-            CornerRadius="8"
-            Padding="16"
-            AllowDrop="True"
-            DragOver="OnFileDragOver"
-            Drop="OnFileDrop">
+            <!-- ==================================================== -->
+            <!-- Left sidebar                                         -->
+            <!-- ==================================================== -->
+            <Border
+                Grid.Column="0"
+                Background="{StaticResource CardBackgroundBrush}"
+                BorderBrush="{StaticResource CardBorderBrush}"
+                BorderThickness="0,0,1,0"
+                Padding="24,20">
 
-            <StackPanel Spacing="12">
-                <TextBlock
-                    Text="Drop an audio file here or choose one:"
-                    Style="{StaticResource BodyStrongTextBlockStyle}"/>
+                <Grid RowSpacing="20">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
 
-                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <!-- App header -->
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="10">
+                        <FontIcon Glyph="&#xE720;" FontSize="18" Foreground="{StaticResource AccentBlueBrush}"/>
+                        <TextBlock
+                            Text="VoiceToText"
+                            FontSize="16"
+                            FontWeight="SemiBold"
+                            VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <!-- Language section -->
+                    <StackPanel Grid.Row="1">
+                        <TextBlock Text="Language" Style="{StaticResource FieldLabelStyle}"/>
+                        <ComboBox
+                            ItemsSource="{x:Bind ViewModel.Languages, Mode=OneWay}"
+                            SelectedItem="{x:Bind ViewModel.SelectedLanguage, Mode=TwoWay}"
+                            DisplayMemberPath="DisplayName"
+                            HorizontalAlignment="Stretch"
+                            IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBoolConverter}}"/>
+                    </StackPanel>
+
+                    <!-- Microphone section -->
+                    <StackPanel
+                        Grid.Row="2"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="16">
+
+                        <Button
+                            x:Name="MicrophoneButton"
+                            Style="{StaticResource AccentButtonStyle}"
+                            Width="96"
+                            Height="96"
+                            CornerRadius="48"
+                            HorizontalAlignment="Center"
+                            IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBoolConverter}}">
+                            <FontIcon Glyph="&#xE720;" FontSize="40"/>
+                        </Button>
+
+                        <TextBlock
+                            Text="Ready to Listen"
+                            FontSize="18"
+                            FontWeight="SemiBold"
+                            HorizontalAlignment="Center"/>
+
+                        <TextBlock
+                            Text="Click the microphone button to start recording."
+                            FontSize="13"
+                            Foreground="{StaticResource SubtleTextBrush}"
+                            HorizontalAlignment="Center"
+                            TextAlignment="Center"
+                            TextWrapping="Wrap"/>
+                    </StackPanel>
+
+                    <!-- Settings (bottom of sidebar) -->
                     <Button
-                        Content="Choose File"
-                        Click="OnChooseFileClick"
-                        IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBoolConverter}}"/>
+                        Grid.Row="3"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        HorizontalAlignment="Stretch">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <FontIcon Glyph="&#xE713;" FontSize="16"/>
+                            <TextBlock Text="Settings" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
 
-                    <Button
-                        Content="Transcribe"
-                        Command="{x:Bind ViewModel.TranscribeCommand}"
-                        IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBoolConverter}}"/>
+            <!-- ==================================================== -->
+            <!-- Main content                                         -->
+            <!-- ==================================================== -->
+            <Grid Grid.Column="1" Padding="24,20" RowSpacing="14">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
 
-                    <Button
-                        Content="Cancel"
-                        Command="{x:Bind ViewModel.CancelCommand}"
-                        Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                </StackPanel>
+                <!-- ============ Audio input section ============ -->
+                <Grid Grid.Row="0" ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
 
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock
-                        Text="Language:"
-                        VerticalAlignment="Center"/>
-                    <ComboBox
-                        ItemsSource="{x:Bind ViewModel.Languages, Mode=OneWay}"
-                        SelectedItem="{x:Bind ViewModel.SelectedLanguage, Mode=TwoWay}"
-                        DisplayMemberPath="DisplayName"
-                        MinWidth="200"
-                        IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBoolConverter}}"/>
-                </StackPanel>
+                    <!-- Drag-and-drop area (dashed blue border) -->
+                    <Grid
+                        Grid.Column="0"
+                        MinHeight="170"
+                        AllowDrop="True"
+                        DragOver="OnFileDragOver"
+                        Drop="OnFileDrop"
+                        Background="Transparent">
 
+                        <!-- Solid card background -->
+                        <Border Background="{StaticResource CardBackgroundBrush}" CornerRadius="10"/>
+
+                        <!-- Dashed blue outline -->
+                        <Rectangle
+                            RadiusX="10"
+                            RadiusY="10"
+                            StrokeThickness="2"
+                            Stroke="{StaticResource DropAreaBorderBrush}"
+                            StrokeDashArray="6,4"
+                            Fill="Transparent"/>
+
+                        <!-- Centered content -->
+                        <StackPanel
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Spacing="8">
+                            <FontIcon
+                                Glyph="&#xE898;"
+                                FontSize="36"
+                                Foreground="{StaticResource AccentBlueBrush}"
+                                HorizontalAlignment="Center"/>
+                            <TextBlock
+                                Text="Drag and Drop an Audio File"
+                                FontSize="16"
+                                FontWeight="SemiBold"
+                                HorizontalAlignment="Center"/>
+                            <TextBlock
+                                Text="or click to browse"
+                                FontSize="13"
+                                Foreground="{StaticResource SubtleTextBrush}"
+                                HorizontalAlignment="Center"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Action buttons -->
+                    <StackPanel
+                        Grid.Column="1"
+                        Width="190"
+                        VerticalAlignment="Center"
+                        Spacing="10">
+
+                        <Button
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            HorizontalAlignment="Stretch"
+                            Click="OnChooseFileClick">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE838;" FontSize="16"/>
+                                <TextBlock Text="Choose a File" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button
+                            Style="{StaticResource AccentButtonStyle}"
+                            HorizontalAlignment="Stretch"
+                            Command="{x:Bind ViewModel.TranscribeCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE768;" FontSize="16"/>
+                                <TextBlock Text="Transcribe" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Selected file path (kept from the previous layout) -->
+                        <TextBlock
+                            Text="{x:Bind ViewModel.SelectedFilePath, Mode=OneWay, TargetNullValue='No file selected'}"
+                            FontSize="12"
+                            Foreground="{StaticResource SubtleTextBrush}"
+                            TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Error message (kept from the previous layout) -->
                 <TextBlock
-                    Text="{x:Bind ViewModel.SelectedFilePath, Mode=OneWay, FallbackValue='No file selected'}"
-                    TextWrapping="Wrap"
-                    Opacity="0.8"/>
-            </StackPanel>
-        </Border>
-
-        <!-- Status and error area -->
-        <StackPanel Grid.Row="2" Spacing="4">
-            <TextBlock
-                Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
-                TextWrapping="Wrap"/>
-
-            <TextBlock
-                Text="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
-                Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                TextWrapping="Wrap"/>
-
-            <TextBlock
-                Text="{x:Bind ViewModel.DetectedLanguage, Mode=OneWay}"
-                Opacity="0.8"/>
-        </StackPanel>
-
-        <!-- Recognized text output -->
-        <TextBox
-            Grid.Row="3"
-            Text="{x:Bind ViewModel.TranscribedText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-            AcceptsReturn="True"
-            TextWrapping="Wrap"
-            IsReadOnly="False"
-            PlaceholderText="Recognized text will appear here..."
-            ScrollViewer.VerticalScrollBarVisibility="Auto"/>
-
-        <!-- Save to TXT area -->
-        <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="12">
-            <Button
-                Content="Save as TXT..."
-                Click="OnSaveTxtClick"
-                IsEnabled="{x:Bind ViewModel.HasResult, Mode=OneWay}"/>
-        </StackPanel>
-
-        <!-- Model management section -->
-        <StackPanel Grid.Row="5" Spacing="8" Margin="0,16,0,0">
-            <TextBlock
-                Text="Speech Models"
-                Style="{StaticResource SubtitleTextBlockStyle}"/>
-
-            <StackPanel Orientation="Horizontal" Spacing="12">
-                <Button
-                    Content="Refresh Model List"
-                    Command="{x:Bind ViewModel.LoadModelCatalogCommand}"
-                    IsEnabled="{x:Bind ViewModel.IsLoadingModels, Mode=OneWay, Converter={StaticResource InverseBoolConverter}}"/>
-
-                <TextBlock
-                    Text="{x:Bind ViewModel.ModelInstallStatus, Mode=OneWay}"
-                    Foreground="{ThemeResource SystemFillColorSuccessBrush}"
-                    VerticalAlignment="Center"
+                    Grid.Row="1"
+                    Text="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                    FontSize="12"
+                    Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                     TextWrapping="Wrap"/>
-            </StackPanel>
 
-            <ListView
-                ItemsSource="{x:Bind ViewModel.ModelPacks, Mode=OneWay}"
-                SelectionMode="None"
-                MaxHeight="260">
-                <ListView.ItemTemplate>
-                    <DataTemplate x:DataType="models:ModelPackInfo">
-                        <Grid Padding="8" ColumnSpacing="12">
+                <!-- ============ Transcription result section ============ -->
+                <Border Grid.Row="2" Style="{StaticResource CardBorderStyle}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- Editor toolbar -->
+                        <Border
+                            Grid.Row="0"
+                            BorderBrush="{StaticResource CardBorderBrush}"
+                            BorderThickness="0,0,0,1"
+                            Padding="16,8">
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Title -->
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <FontIcon Glyph="&#xE7C3;" FontSize="16" Foreground="{StaticResource AccentBlueBrush}"/>
+                                    <TextBlock
+                                        Text="Transcription Result"
+                                        FontSize="14"
+                                        FontWeight="SemiBold"
+                                        VerticalAlignment="Center"/>
+                                </StackPanel>
+
+                                <!-- Actions -->
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+
+                                    <!-- Copy -->
+                                    <Button x:Name="CopyButton" Style="{StaticResource ToolbarButtonStyle}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon Glyph="&#xE8C8;" FontSize="14"/>
+                                            <TextBlock Text="Copy" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+
+                                    <!-- Save (split button leaves room for future export formats) -->
+                                    <SplitButton
+                                        x:Name="SaveButton"
+                                        Click="OnSaveTxtClick"
+                                        CornerRadius="6"
+                                        FontSize="13">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon Glyph="&#xE74E;" FontSize="14"/>
+                                            <TextBlock Text="Save" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </SplitButton>
+
+                                    <!-- Expand -->
+                                    <Button x:Name="ExpandButton" Style="{StaticResource ToolbarButtonStyle}">
+                                        <FontIcon Glyph="&#xE740;" FontSize="14"/>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- Editor body: line numbers + text area -->
+                        <Grid Grid.Row="1">
                             <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="48"/>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
 
-                            <StackPanel Grid.Column="0" Spacing="2">
+                            <!-- Line-number gutter -->
+                            <Border
+                                Grid.Column="0"
+                                Background="{StaticResource GutterBackgroundBrush}"
+                                BorderBrush="{StaticResource CardBorderBrush}"
+                                BorderThickness="0,0,1,0">
                                 <TextBlock
-                                    Text="{x:Bind DisplayName}"
-                                    Style="{StaticResource BodyStrongTextBlockStyle}"/>
-                                <TextBlock
-                                    Text="{x:Bind Languages}"
-                                    Opacity="0.7"
-                                    FontSize="12"/>
-                                <TextBlock
-                                    Text="{x:Bind SizeMb}"
-                                    Opacity="0.7"
-                                    FontSize="12"/>
-                            </StackPanel>
+                                    FontFamily="Consolas"
+                                    FontSize="14"
+                                    Foreground="{StaticResource LineNumberBrush}"
+                                    Padding="10,11,0,0"
+                                    xml:space="preserve">1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12</TextBlock>
+                            </Border>
 
-                            <TextBlock
+                            <!-- Text editor (light background) -->
+                            <TextBox
                                 Grid.Column="1"
-                                Text="Installed"
-                                Foreground="{ThemeResource SystemFillColorSuccessBrush}"
-                                VerticalAlignment="Center"
-                                Visibility="{x:Bind IsInstalled, Converter={StaticResource BoolToVisibilityConverter}}"/>
-
-                            <Button
-                                Grid.Column="2"
-                                Content="Install"
-                                Command="{Binding ElementName=ThisPage, Path=ViewModel.InstallModelCommand}"
-                                CommandParameter="{x:Bind}"
-                                Visibility="{x:Bind IsInstalled, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                                Text="{x:Bind ViewModel.TranscribedText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                AcceptsReturn="True"
+                                TextWrapping="Wrap"
+                                IsReadOnly="False"
+                                IsSpellCheckEnabled="False"
+                                PlaceholderText="Transcription result will appear here..."
+                                FontFamily="Consolas"
+                                FontSize="14"
+                                BorderThickness="0"
+                                Background="Transparent"
+                                Padding="12,10"
+                                ScrollViewer.VerticalScrollBarVisibility="Auto"/>
                         </Grid>
-                    </DataTemplate>
-                </ListView.ItemTemplate>
-            </ListView>
-        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <!-- ==================================================== -->
+        <!-- Bottom status bar                                    -->
+        <!-- ==================================================== -->
+        <Border
+            Grid.Row="1"
+            Background="{StaticResource CardBackgroundBrush}"
+            BorderBrush="{StaticResource CardBorderBrush}"
+            BorderThickness="0,1,0,0"
+            Height="40"
+            Padding="24,0">
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Status indicator -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Ellipse Width="8" Height="8" Fill="{StaticResource SuccessGreenBrush}" VerticalAlignment="Center"/>
+                    <TextBlock
+                        Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay, TargetNullValue='Ready'}"
+                        FontSize="12"
+                        VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- Timer -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <FontIcon Glyph="&#xE823;" FontSize="14" Foreground="{StaticResource SubtleTextBrush}"/>
+                    <TextBlock
+                        x:Name="TimerText"
+                        Text="00:00"
+                        FontFamily="Consolas"
+                        FontSize="12"
+                        VerticalAlignment="Center"/>
+                </StackPanel>
+            </Grid>
+        </Border>
     </Grid>
 </Page>

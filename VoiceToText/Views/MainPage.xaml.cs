@@ -92,7 +92,7 @@ public sealed partial class MainPage : Page
     /// <summary>
     /// Opens a save dialog and exports the recognized text as a .txt file.
     /// </summary>
-    private async void OnSaveTxtClick(object sender, RoutedEventArgs e)
+    private async void OnSaveTxtClick(object sender, SplitButtonClickEventArgs e)
     {
         var window = App.MainWindow;
         if (window is null)
