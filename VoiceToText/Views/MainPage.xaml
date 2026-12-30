@@ -6,6 +6,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:models="using:VoiceToText.Models"
     mc:Ignorable="d"
     RequestedTheme="Light"
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
@@ -23,6 +24,7 @@
         <SolidColorBrush x:Key="LineNumberBrush" Color="#A8A8A8"/>
         <SolidColorBrush x:Key="DropAreaBorderBrush" Color="#7FB2E5"/>
         <SolidColorBrush x:Key="SuccessGreenBrush" Color="#0F7B0F"/>
+        <SolidColorBrush x:Key="DownloadIconBrush" Color="#9CA3AF"/>
 
         <!-- ==================== Reusable styles ==================== -->
 
@@ -165,9 +167,59 @@
                         <ComboBox
                             ItemsSource="{x:Bind ViewModel.Languages, Mode=OneWay}"
                             SelectedItem="{x:Bind ViewModel.SelectedLanguage, Mode=TwoWay}"
-                            DisplayMemberPath="DisplayName"
                             HorizontalAlignment="Stretch"
-                            IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBoolConverter}}"/>
+                            IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBoolConverter}}">
+
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:LanguageOption">
+                                    <Grid ColumnSpacing="8" VerticalAlignment="Center">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <TextBlock
+                    Grid.Column="0"
+                    Text="{x:Bind DisplayName}"
+                    VerticalAlignment="Center"/>
+
+                                        <!-- Installed: blue check mark, not clickable -->
+                                        <FontIcon
+                    Grid.Column="1"
+                    Glyph="&#xE73E;"
+                    FontSize="14"
+                    Foreground="{StaticResource AccentBlueBrush}"
+                    Visibility="{x:Bind IsDownloaded, Converter={StaticResource BoolToVisibilityConverter}}"
+                    IsHitTestVisible="False"/>
+
+                                        <!-- Not installed: download arrow, clickable area -->
+                                        <Button
+                    Grid.Column="2"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Padding="4"
+                    Command="{Binding ElementName=ThisPage, Path=ViewModel.DownloadLanguageModelCommand}"
+                    CommandParameter="{x:Bind}"
+                    Visibility="{x:Bind IsDownloaded, Converter={StaticResource InverseBoolToVisibilityConverter}}"
+                    ToolTipService.ToolTip="Download model">
+                                            <Grid>
+                                                <FontIcon
+                            Glyph="&#xE896;"
+                            FontSize="14"
+                            Foreground="{StaticResource DownloadIconBrush}"
+                            Visibility="{x:Bind IsDownloading, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                                                <ProgressRing
+                            Width="16"
+                            Height="16"
+                            IsActive="{x:Bind IsDownloading, Mode=OneWay}"
+                            Visibility="{x:Bind IsDownloading, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                            </Grid>
+                                        </Button>
+                                    </Grid>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
                     </StackPanel>
 
                     <!-- Microphone section -->

@@ -1,11 +1,13 @@
-﻿using System;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
+using Telegram.TinyASR;
+using Telegram.TinyASR.Net;
 using VoiceToText.Core.Abstractions;
 using VoiceToText.Infrastructure;
 using VoiceToText.Models;
@@ -142,6 +144,46 @@ public partial class MainViewModel : ViewModelBase
     }
 
     /// <summary>
+    /// Downloads the model for a specific language option.
+    /// </summary>
+    [RelayCommand]
+    private async Task DownloadLanguageModelAsync(LanguageOption? option)
+    {
+        if (option is null || option.IsDownloaded || option.IsDownloading)
+        {
+            return;
+        }
+
+        option.IsDownloading = true;
+        try
+        {
+            // Resolve the model pack; fall back to the language code when empty.
+            var pack = string.IsNullOrWhiteSpace(option.ModelPack)
+                ? option.Code
+                : option.ModelPack;
+
+            // Trigger download by creating a recognizer for this language.
+            // The library downloads the model automatically if missing.
+            var options = new TinyAsrOptions
+            {
+                ModelPack = pack,
+                Language = option.Code
+            };
+
+            using var recognizer = await TinyAsrRecognizer.CreateAsync(options);
+            option.IsDownloaded = true;
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Failed to download model for {option.DisplayName}: {ex.Message}";
+        }
+        finally
+        {
+            option.IsDownloading = false;
+        }
+    }
+
+    /// <summary>
     /// Installs a model pack that is not yet cached locally.
     /// </summary>
     [RelayCommand]
@@ -163,7 +205,6 @@ public partial class MainViewModel : ViewModelBase
             if (success)
             {
                 ModelInstallStatus = $"{pack.DisplayName} installed.";
-                // Reload catalog so the UI reflects the updated IsInstalled state.
                 await LoadModelCatalogAsync();
             }
             else
@@ -207,6 +248,7 @@ public partial class MainViewModel : ViewModelBase
 
             var languageCode = SelectedLanguage?.Code ?? LanguageCatalog.AutoCode;
             settings.Language = languageCode;
+            settings.ModelPack = SelectedLanguage?.ModelPack;
 
             var modelResult = await _modelManager.EnsureReadyAsync(settings, ct);
             if (!modelResult.IsSuccess)
