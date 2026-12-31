@@ -16,11 +16,6 @@ public sealed class ModelPreparationResult
     public string? ModelPath { get; init; }
 
     /// <summary>
-    /// True when the model was downloaded during this preparation.
-    /// </summary>
-    public bool WasDownloaded { get; init; }
-
-    /// <summary>
     /// Human-readable error message when <see cref="IsSuccess"/> is false.
     /// </summary>
     public string? ErrorMessage { get; init; }
@@ -29,14 +24,12 @@ public sealed class ModelPreparationResult
     /// Creates a successful preparation result.
     /// </summary>
     public static ModelPreparationResult Success(
-        string modelPath,
-        bool wasDownloaded = false)
+        string modelPath)
     {
         return new ModelPreparationResult
         {
             IsSuccess = true,
             ModelPath = modelPath,
-            WasDownloaded = wasDownloaded,
             ErrorMessage = null
         };
     }
@@ -50,7 +43,6 @@ public sealed class ModelPreparationResult
         {
             IsSuccess = false,
             ModelPath = null,
-            WasDownloaded = false,
             ErrorMessage = string.IsNullOrWhiteSpace(errorMessage)
                 ? "Failed to prepare the recognition model."
                 : errorMessage

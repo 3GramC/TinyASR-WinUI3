@@ -9,16 +9,16 @@ namespace VoiceToText.Core.Transcription;
 
 /// <summary>
 /// Default implementation of <see cref="IModelManager"/>.
-/// Ensures the recognition model is available locally before transcription.
-/// Handles bundled model directory resolution, offline mode, and auto-detect mode.
+/// Verifies that bundled model files exist locally before transcription.
+/// No downloads are performed; the application is fully offline.
 /// </summary>
 public sealed class ModelManager : IModelManager
 {
-    private const string DefaultLanguage = "fa";
+    private const string DefaultLanguage = "auto";
     private const string ModelsFolderName = "tinyasr-models";
 
     /// <inheritdoc />
-    public async Task<ModelPreparationResult> EnsureReadyAsync(
+    public Task<ModelPreparationResult> EnsureReadyAsync(
         AppSettings settings,
         CancellationToken cancellationToken = default)
     {
@@ -26,7 +26,7 @@ public sealed class ModelManager : IModelManager
 
         if (settings is null)
         {
-            return ModelPreparationResult.Failure("Settings are null.");
+            return Task.FromResult(ModelPreparationResult.Failure("Settings are null."));
         }
 
         var language = string.IsNullOrWhiteSpace(settings.Language)
@@ -39,53 +39,34 @@ public sealed class ModelManager : IModelManager
             ? ResolveModelPack(language)
             : settings.ModelPack.Trim();
 
-        var cachePath = ResolveCachePath(settings);
+        var modelDir = ResolveModelDirectory(settings);
 
-        if (settings.OfflineMode)
+        if (!Directory.Exists(modelDir))
         {
-            if (isAuto)
+            return Task.FromResult(ModelPreparationResult.Failure(
+                $"Model directory does not exist: {modelDir}"));
+        }
+
+        if (isAuto)
+        {
+            var tinylidPath = Path.Combine(modelDir, "tinylid.bin.gz");
+            if (!File.Exists(tinylidPath))
             {
-                // In offline auto mode, verify the model directory and tinylid exist.
-                if (!Directory.Exists(cachePath))
-                {
-                    return ModelPreparationResult.Failure(
-                        $"Model directory does not exist: {cachePath}");
-                }
-
-                var tinylidPath = Path.Combine(cachePath, "tinylid.bin.gz");
-                if (!File.Exists(tinylidPath))
-                {
-                    return ModelPreparationResult.Failure(
-                        $"Auto-detect model (tinylid.bin.gz) was not found in: {cachePath}");
-                }
-
-                return ModelPreparationResult.Success(cachePath, wasDownloaded: false);
+                return Task.FromResult(ModelPreparationResult.Failure(
+                    $"Auto-detect model (tinylid.bin.gz) was not found in: {modelDir}"));
             }
 
-            return CheckLocalAvailability(cachePath, modelPack, language);
+            return Task.FromResult(ModelPreparationResult.Success(modelDir));
         }
 
-        // Online mode: ensure the cache directory exists.
-        // The library itself handles downloading when model files are missing.
-        try
-        {
-            Directory.CreateDirectory(cachePath);
-        }
-        catch (Exception ex)
-        {
-            return ModelPreparationResult.Failure(
-                $"Cannot create model cache directory: {ex.Message}");
-        }
-
-        return await Task.FromResult(
-            ModelPreparationResult.Success(cachePath, wasDownloaded: false));
+        return Task.FromResult(CheckLocalAvailability(modelDir, modelPack, language));
     }
 
     /// <summary>
     /// Resolves the model directory from settings or falls back to the folder
     /// next to the application executable.
     /// </summary>
-    private static string ResolveCachePath(AppSettings settings)
+    private static string ResolveModelDirectory(AppSettings settings)
     {
         if (!string.IsNullOrWhiteSpace(settings.ModelCachePath))
         {
@@ -96,38 +77,32 @@ public sealed class ModelManager : IModelManager
     }
 
     /// <summary>
-    /// In offline mode, verifies that model files already exist in the directory.
+    /// Verifies that the required model file exists in the directory.
     /// </summary>
     private static ModelPreparationResult CheckLocalAvailability(
-        string cachePath,
+        string modelDir,
         string modelPack,
         string language)
     {
-        if (!Directory.Exists(cachePath))
-        {
-            return ModelPreparationResult.Failure(
-                $"Model directory does not exist: {cachePath}");
-        }
-
         var candidates = new[]
         {
-            Path.Combine(cachePath, $"{modelPack}.tzf"),
-            Path.Combine(cachePath, $"{modelPack}.tzf.gz"),
-            Path.Combine(cachePath, $"{language}.tzf"),
-            Path.Combine(cachePath, $"{language}.tzf.gz")
+            Path.Combine(modelDir, $"{modelPack}.tzf"),
+            Path.Combine(modelDir, $"{modelPack}.tzf.gz"),
+            Path.Combine(modelDir, $"{language}.tzf"),
+            Path.Combine(modelDir, $"{language}.tzf.gz")
         };
 
         foreach (var candidate in candidates)
         {
             if (File.Exists(candidate))
             {
-                return ModelPreparationResult.Success(cachePath, wasDownloaded: false);
+                return ModelPreparationResult.Success(modelDir);
             }
         }
 
         return ModelPreparationResult.Failure(
             $"No model file found for pack '{modelPack}' or language '{language}' " +
-            $"in directory: {cachePath}");
+            $"in directory: {modelDir}");
     }
 
     /// <summary>
@@ -142,6 +117,9 @@ public sealed class ModelManager : IModelManager
             "ru" or "uk" => "en-ru-uk",
             "de" or "fr" => "fr-de",
             "es" or "it" or "pt" => "en-es-it-pt",
+            "zh" => "zh",
+            "ja" => "ja",
+            "ko" => "ko",
             _ => language
         };
     }

@@ -2,7 +2,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Data;
 
-namespace VoiceToText.Infrastructure;
+namespace VoiceToText.Converters;
 
 /// <summary>
 /// Converts a bool to Visibility with inverted logic.

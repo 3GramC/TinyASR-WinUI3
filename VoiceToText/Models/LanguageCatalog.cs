@@ -37,7 +37,7 @@ public static class LanguageCatalog
         return null;
     }
 
-    public static void RefreshDownloadStates(string cachePath)
+    public static void RefreshAvailabilityStates(string cachePath)
     {
         if (string.IsNullOrWhiteSpace(cachePath)) return;
 
@@ -45,7 +45,7 @@ public static class LanguageCatalog
         {
             if (IsAuto(option.Code))
             {
-                option.IsDownloaded = File.Exists(Path.Combine(cachePath, "tinylid.bin.gz"));
+                option.IsAvailable = File.Exists(Path.Combine(cachePath, "tinylid.bin.gz"));
                 continue;
             }
 
@@ -53,7 +53,7 @@ public static class LanguageCatalog
                 ? option.Code
                 : option.ModelPack;
 
-            option.IsDownloaded = HasModelFile(cachePath, pack);
+            option.IsAvailable = HasModelFile(cachePath, pack);
         }
     }
 

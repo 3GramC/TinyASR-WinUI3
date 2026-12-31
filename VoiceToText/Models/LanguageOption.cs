@@ -26,13 +26,5 @@ public sealed partial class LanguageOption : ObservableObject
     /// True when the model for this language is available locally.
     /// </summary>
     [ObservableProperty]
-    private bool _isDownloaded;
-
-    /// <summary>
-    /// True while the model for this language is being downloaded.
-    /// </summary>
-    [ObservableProperty]
-    private bool _isDownloading;
-
-    public override string ToString() => DisplayName;
+    private bool _isAvailable;
 }

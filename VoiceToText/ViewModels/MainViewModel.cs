@@ -46,7 +46,8 @@ public partial class MainViewModel : ViewModelBase
         _modelCatalogService = modelCatalogService;
 
         Languages = LanguageCatalog.All;
-        SelectedLanguage = LanguageCatalog.FindByCode("fa") ?? LanguageCatalog.All.First();
+        SelectedLanguage = LanguageCatalog.FindByCode(LanguageCatalog.AutoCode)
+            ?? LanguageCatalog.All.First();
     }
 
     /// <summary>
@@ -151,12 +152,10 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private async Task DownloadLanguageModelAsync(LanguageOption? option)
     {
-        if (option is null || option.IsDownloaded || option.IsDownloading)
+        if (option is null || option.IsAvailable)
         {
             return;
         }
-
-        option.IsDownloading = true;
         try
         {
             await Task.Run(() =>
@@ -176,15 +175,11 @@ public partial class MainViewModel : ViewModelBase
                 }
             });
 
-            option.IsDownloaded = true;
+            option.IsAvailable = true;
         }
         catch (Exception ex)
         {
             ErrorMessage = $"Model for {option.DisplayName} is not available: {ex.Message}";
-        }
-        finally
-        {
-            option.IsDownloading = false;
         }
     }
 
@@ -255,7 +250,6 @@ public partial class MainViewModel : ViewModelBase
             var languageCode = SelectedLanguage?.Code ?? LanguageCatalog.AutoCode;
             settings.Language = languageCode;
             settings.ModelPack = SelectedLanguage?.ModelPack;
-            settings.OfflineMode = true;
 
             var modelResult = await _modelManager.EnsureReadyAsync(settings, ct);
             if (!modelResult.IsSuccess)

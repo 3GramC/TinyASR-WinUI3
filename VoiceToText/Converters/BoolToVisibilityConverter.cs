@@ -2,7 +2,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Data;
 
-namespace VoiceToText.Infrastructure;
+namespace VoiceToText.Converters;
 
 public sealed class BoolToVisibilityConverter : IValueConverter
 {

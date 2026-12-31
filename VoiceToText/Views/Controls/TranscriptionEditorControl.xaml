@@ -1,0 +1,113 @@
+<UserControl
+    x:Class="VoiceToText.Views.Controls.TranscriptionEditorControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <Border Style="{StaticResource CardBorderStyle}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- Editor toolbar -->
+            <Border
+                Grid.Row="0"
+                BorderBrush="{StaticResource CardBorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="16,8">
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <FontIcon Glyph="&#xE7C3;" FontSize="16" Foreground="{StaticResource AccentBlueBrush}"/>
+                        <TextBlock
+                            Text="Transcription Result"
+                            FontSize="14"
+                            FontWeight="SemiBold"
+                            VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button x:Name="CopyButton" Style="{StaticResource ToolbarButtonStyle}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE8C8;" FontSize="14"/>
+                                <TextBlock Text="Copy" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <SplitButton
+                            x:Name="SaveButton"
+                            Click="OnSaveTxtClick"
+                            CornerRadius="6"
+                            FontSize="13">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE74E;" FontSize="14"/>
+                                <TextBlock Text="Save" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </SplitButton>
+
+                        <Button x:Name="ExpandButton" Style="{StaticResource ToolbarButtonStyle}">
+                            <FontIcon Glyph="&#xE740;" FontSize="14"/>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Editor body -->
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="48"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <Border
+                    Grid.Column="0"
+                    Background="{StaticResource GutterBackgroundBrush}"
+                    BorderBrush="{StaticResource CardBorderBrush}"
+                    BorderThickness="0,0,1,0">
+                    <TextBlock
+                        FontFamily="Consolas"
+                        FontSize="14"
+                        Foreground="{StaticResource LineNumberBrush}"
+                        Padding="10,11,0,0"
+                        xml:space="preserve">1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12</TextBlock>
+                </Border>
+
+                <TextBox
+                    Grid.Column="1"
+                    Text="{x:Bind ViewModel.TranscribedText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    AcceptsReturn="True"
+                    TextWrapping="Wrap"
+                    IsReadOnly="False"
+                    IsSpellCheckEnabled="False"
+                    PlaceholderText="Transcription result will appear here..."
+                    FontFamily="Consolas"
+                    FontSize="14"
+                    BorderThickness="0"
+                    Background="Transparent"
+                    Padding="12,10"
+                    ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

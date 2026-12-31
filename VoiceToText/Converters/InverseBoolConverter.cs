@@ -1,7 +1,7 @@
 ﻿using System;
 using Microsoft.UI.Xaml.Data;
 
-namespace VoiceToText.Infrastructure;
+namespace VoiceToText.Converters;
 
 public sealed class InverseBoolConverter : IValueConverter
 {
