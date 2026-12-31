@@ -23,16 +23,17 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <controls:SidebarControl x:Name="Sidebar" Grid.Column="0" ViewModel="{x:Bind ViewModel}"/>
+            <controls:SidebarControl x:Name="Sidebar" Grid.Column="0"/>
 
             <Grid Grid.Column="1" Padding="24,20" RowSpacing="14">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <controls:AudioInputControl x:Name="AudioInput" Grid.Row="0" ViewModel="{x:Bind ViewModel}"/>
+                <controls:AudioInputControl x:Name="AudioInput" Grid.Row="0"/>
 
                 <TextBlock
                     Grid.Row="1"
@@ -41,7 +42,9 @@
                     Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                     TextWrapping="Wrap"/>
 
-                <controls:TranscriptionEditorControl x:Name="Editor" Grid.Row="2" ViewModel="{x:Bind ViewModel}"/>
+                <controls:RealtimeOutputControl x:Name="RealtimeOutput" Grid.Row="2"/>
+
+                <controls:TranscriptionEditorControl x:Name="Editor" Grid.Row="3"/>
             </Grid>
         </Grid>
 

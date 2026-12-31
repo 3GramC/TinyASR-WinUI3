@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Channels;
@@ -17,7 +18,7 @@ public sealed class MicrophoneCapture : IAsyncDisposable
     private const int TargetSampleRate = 16000;
     private const int TargetChannels = 1;
 
-    private WaveIn? _waveIn;
+    private WaveInEvent? _waveIn;
     private Channel<float[]>? _channel;
     private int _sourceSampleRate;
     private int _sourceChannels;
@@ -32,10 +33,18 @@ public sealed class MicrophoneCapture : IAsyncDisposable
             return;
         }
 
+        // Log available recording devices.
+        Debug.WriteLine($"[Mic] DeviceCount={WaveIn.DeviceCount}");
+        for (var i = 0; i < WaveIn.DeviceCount; i++)
+        {
+            var caps = WaveIn.GetCapabilities(i);
+            Debug.WriteLine($"[Mic] Device {i}: {caps.ProductName}");
+        }
+
         _channel = Channel.CreateUnbounded<float[]>(
             new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
 
-        _waveIn = new WaveIn
+        _waveIn = new WaveInEvent
         {
             WaveFormat = new WaveFormat(TargetSampleRate, 16, TargetChannels),
             BufferMilliseconds = Math.Max(20, bufferMilliseconds),
@@ -48,24 +57,30 @@ public sealed class MicrophoneCapture : IAsyncDisposable
         _waveIn.DataAvailable += OnDataAvailable;
         _waveIn.RecordingStopped += OnRecordingStopped;
         _waveIn.StartRecording();
+
+        Debug.WriteLine($"[Mic] Started: rate={_sourceSampleRate}, channels={_sourceChannels}");
     }
 
     /// <summary>
     /// Returns an asynchronous stream of mono float audio chunks.
-    /// The stream completes when <see cref="Stop"/> or <see cref="DisposeAsync"/> is called.
     /// </summary>
     public async IAsyncEnumerable<ReadOnlyMemory<float>> ReadAllAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         if (_channel is null)
         {
+            Debug.WriteLine("[Mic] ReadAllAsync: channel is null");
             yield break;
         }
+
+        Debug.WriteLine("[Mic] ReadAllAsync started");
 
         await foreach (var chunk in _channel.Reader.ReadAllAsync(cancellationToken))
         {
             yield return chunk;
         }
+
+        Debug.WriteLine("[Mic] ReadAllAsync completed");
     }
 
     /// <summary>
@@ -82,12 +97,13 @@ public sealed class MicrophoneCapture : IAsyncDisposable
         {
             _waveIn.StopRecording();
         }
-        catch
+        catch (Exception ex)
         {
-            // Ignore errors during shutdown.
+            Debug.WriteLine($"[Mic] Stop error: {ex.Message}");
         }
 
         _channel?.Writer.TryComplete();
+        Debug.WriteLine("[Mic] Stop called");
     }
 
     private void OnDataAvailable(object? sender, WaveInEventArgs e)
@@ -97,13 +113,14 @@ public sealed class MicrophoneCapture : IAsyncDisposable
             return;
         }
 
+        Debug.WriteLine($"[Mic] Bytes={e.BytesRecorded}");
+
         var sampleCount = e.BytesRecorded / 2;
         var pcm16 = new short[sampleCount];
         Buffer.BlockCopy(e.Buffer, 0, pcm16, 0, e.BytesRecorded);
 
         var mono = AudioFormatConverter.FromPcm16(pcm16, _sourceChannels);
 
-        // WaveIn is configured for 16 kHz mono, so resampling is typically not needed.
         if (_sourceSampleRate != TargetSampleRate)
         {
             mono = AudioFormatConverter.Resample(mono, _sourceSampleRate, TargetSampleRate);
@@ -114,6 +131,15 @@ public sealed class MicrophoneCapture : IAsyncDisposable
 
     private void OnRecordingStopped(object? sender, StoppedEventArgs e)
     {
+        if (e.Exception is not null)
+        {
+            Debug.WriteLine($"[Mic] RecordingStopped with error: {e.Exception}");
+        }
+        else
+        {
+            Debug.WriteLine("[Mic] RecordingStopped normally");
+        }
+
         _channel?.Writer.TryComplete();
     }
 

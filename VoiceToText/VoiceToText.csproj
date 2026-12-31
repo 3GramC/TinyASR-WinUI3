@@ -17,6 +17,7 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<None Remove="Views\Controls\AudioInputControl.xaml" />
+		<None Remove="Views\Controls\RealtimeOutputControl.xaml" />
 		<None Remove="Views\Controls\SidebarControl.xaml" />
 		<None Remove="Views\Controls\TranscriptionEditorControl.xaml" />
 		<None Remove="Views\MainPage.xaml" />
@@ -72,6 +73,11 @@
 	</ItemGroup>
 	<ItemGroup>
 		<Folder Include="Resources\" />
+	</ItemGroup>
+	<ItemGroup>
+	  <Page Update="Views\Controls\RealtimeOutputControl.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </Page>
 	</ItemGroup>
 	<ItemGroup>
 	  <Page Update="Views\Controls\TranscriptionEditorControl.xaml">

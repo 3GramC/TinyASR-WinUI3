@@ -1,25 +1,27 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.UI.Dispatching;
 using VoiceToText.Models;
 using VoiceToText.ViewModels;
 
 namespace VoiceToText.Features.RealtimeTranscription;
 
-/// <summary>
-/// View model for the realtime (streaming) transcription feature.
-/// Manages the session lifecycle and exposes live/committed text to the UI.
-/// </summary>
 public partial class RealtimeTranscriptionViewModel : ViewModelBase, IAsyncDisposable
 {
     private readonly IRealtimeTranscriptionService _service;
+    private readonly DispatcherQueue _dispatcherQueue;
 
     public RealtimeTranscriptionViewModel(IRealtimeTranscriptionService service)
     {
         _service = service;
+        _dispatcherQueue = DispatcherQueue.GetForCurrentThread()
+            ?? throw new InvalidOperationException("RealtimeTranscriptionViewModel must be created on the UI thread.");
+
         _service.UpdateReceived += OnUpdateReceived;
         _service.StateChanged += OnStateChanged;
 
@@ -28,9 +30,6 @@ public partial class RealtimeTranscriptionViewModel : ViewModelBase, IAsyncDispo
             ?? LanguageCatalog.All.First();
     }
 
-    /// <summary>
-    /// Available language options including auto-detect.
-    /// </summary>
     public IReadOnlyList<LanguageOption> Languages { get; }
 
     [ObservableProperty]
@@ -60,9 +59,6 @@ public partial class RealtimeTranscriptionViewModel : ViewModelBase, IAsyncDispo
     [ObservableProperty]
     private string? _detectedLanguage;
 
-    /// <summary>
-    /// Combined text for display: committed text followed by the live partial text.
-    /// </summary>
     public string DisplayText =>
         string.IsNullOrEmpty(LiveText)
             ? CommittedText
@@ -73,9 +69,6 @@ public partial class RealtimeTranscriptionViewModel : ViewModelBase, IAsyncDispo
     partial void OnLiveTextChanged(string value) => OnPropertyChanged(nameof(DisplayText));
     partial void OnCommittedTextChanged(string value) => OnPropertyChanged(nameof(DisplayText));
 
-    /// <summary>
-    /// Starts a realtime transcription session.
-    /// </summary>
     [RelayCommand]
     private async Task StartAsync()
     {
@@ -96,12 +89,10 @@ public partial class RealtimeTranscriptionViewModel : ViewModelBase, IAsyncDispo
             ModelPack = SelectedLanguage?.ModelPack
         };
 
+        Debug.WriteLine($"[VM] Start command: lang={options.Language}, pack={options.ModelPack}");
         await _service.StartAsync(options);
     }
 
-    /// <summary>
-    /// Stops the current realtime transcription session.
-    /// </summary>
     [RelayCommand]
     private async Task StopAsync()
     {
@@ -116,31 +107,36 @@ public partial class RealtimeTranscriptionViewModel : ViewModelBase, IAsyncDispo
 
     private void OnUpdateReceived(object? sender, RealtimeTranscriptionResult result)
     {
-        switch (result.Kind)
+        Debug.WriteLine($"[VM] UpdateReceived: Kind={result.Kind}, Text='{result.Text}', Error='{result.ErrorMessage}'");
+
+        _dispatcherQueue.TryEnqueue(() =>
         {
-            case RealtimeUpdateKind.Partial:
-                LiveText = result.Text;
-                break;
+            switch (result.Kind)
+            {
+                case RealtimeUpdateKind.Partial:
+                    LiveText = result.Text;
+                    break;
 
-            case RealtimeUpdateKind.Commit:
-                AppendCommitted(result.Text);
-                LiveText = string.Empty;
-                if (!string.IsNullOrWhiteSpace(result.Language))
-                {
-                    DetectedLanguage = result.Language;
-                }
-                break;
+                case RealtimeUpdateKind.Commit:
+                    AppendCommitted(result.Text);
+                    LiveText = string.Empty;
+                    if (!string.IsNullOrWhiteSpace(result.Language))
+                    {
+                        DetectedLanguage = result.Language;
+                    }
+                    break;
 
-            case RealtimeUpdateKind.Replace:
-                CommittedText = result.Text;
-                LiveText = string.Empty;
-                break;
+                case RealtimeUpdateKind.Replace:
+                    CommittedText = result.Text;
+                    LiveText = string.Empty;
+                    break;
 
-            case RealtimeUpdateKind.Error:
-                ErrorMessage = result.ErrorMessage;
-                StatusMessage = null;
-                break;
-        }
+                case RealtimeUpdateKind.Error:
+                    ErrorMessage = result.ErrorMessage;
+                    StatusMessage = null;
+                    break;
+            }
+        });
     }
 
     private void AppendCommitted(string text)
@@ -157,22 +153,26 @@ public partial class RealtimeTranscriptionViewModel : ViewModelBase, IAsyncDispo
 
     private void OnStateChanged(object? sender, RealtimeTranscriptionState state)
     {
-        State = state;
-        IsListening = state == RealtimeTranscriptionState.Listening;
-        IsTranscribing = state == RealtimeTranscriptionState.Transcribing;
+        Debug.WriteLine($"[VM] StateChanged: {state}");
 
-        StatusMessage = state switch
+        _dispatcherQueue.TryEnqueue(() =>
         {
-            RealtimeTranscriptionState.Idle => "Ready",
-            RealtimeTranscriptionState.Listening => "Listening...",
-            RealtimeTranscriptionState.Transcribing => "Transcribing...",
-            RealtimeTranscriptionState.Stopped => "Stopped",
-            RealtimeTranscriptionState.Error => "Error",
-            _ => StatusMessage
-        };
+            State = state;
+            IsListening = state == RealtimeTranscriptionState.Listening;
+            IsTranscribing = state == RealtimeTranscriptionState.Transcribing;
+
+            StatusMessage = state switch
+            {
+                RealtimeTranscriptionState.Idle => "Ready",
+                RealtimeTranscriptionState.Listening => "Listening...",
+                RealtimeTranscriptionState.Transcribing => "Transcribing...",
+                RealtimeTranscriptionState.Stopped => "Stopped",
+                RealtimeTranscriptionState.Error => "Error",
+                _ => StatusMessage
+            };
+        });
     }
 
-    /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         _service.UpdateReceived -= OnUpdateReceived;

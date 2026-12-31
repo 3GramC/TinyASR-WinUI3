@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -23,16 +25,11 @@ public sealed class RealtimeTranscriptionService : IRealtimeTranscriptionService
     private CancellationTokenSource? _sessionCts;
     private Task? _processingTask;
 
-    /// <inheritdoc />
     public event EventHandler<RealtimeTranscriptionResult>? UpdateReceived;
-
-    /// <inheritdoc />
     public event EventHandler<RealtimeTranscriptionState>? StateChanged;
 
-    /// <inheritdoc />
     public RealtimeTranscriptionState State { get; private set; } = RealtimeTranscriptionState.Idle;
 
-    /// <inheritdoc />
     public async Task StartAsync(
         RealtimeTranscriptionOptions options,
         CancellationToken cancellationToken = default)
@@ -65,6 +62,8 @@ public sealed class RealtimeTranscriptionService : IRealtimeTranscriptionService
 
             var isAuto = LanguageCatalog.IsAuto(options.Language);
 
+            Debug.WriteLine($"[Service] Starting: lang={options.Language}, isAuto={isAuto}, modelDir={modelDir}");
+
             if (isAuto)
             {
                 _autoRecognizer = await TinyAsrAutoRecognizer.CreateAsync();
@@ -94,6 +93,7 @@ public sealed class RealtimeTranscriptionService : IRealtimeTranscriptionService
         }
         catch (Exception ex)
         {
+            Debug.WriteLine($"[Service] Start error: {ex}");
             SetState(RealtimeTranscriptionState.Error);
             RaiseUpdate(RealtimeTranscriptionResult.Error($"Failed to start: {ex.Message}"));
         }
@@ -107,6 +107,7 @@ public sealed class RealtimeTranscriptionService : IRealtimeTranscriptionService
     {
         try
         {
+            Debug.WriteLine("[Service] ProcessAsync started");
             var stream = _capture.ReadAllAsync(token);
 
             if (_autoRecognizer is not null)
@@ -114,23 +115,8 @@ public sealed class RealtimeTranscriptionService : IRealtimeTranscriptionService
                 await foreach (var update in _autoRecognizer.TranscribeStreamingAsync(
                     stream, language: null, cancellationToken: token))
                 {
-                    switch (update.Kind)
-                    {
-                        case TinyAsrUpdateKind.Partial:
-                            RaiseUpdate(RealtimeTranscriptionResult.Partial(update.Text));
-                            break;
-
-                        case TinyAsrUpdateKind.Commit:
-                            RaiseUpdate(RealtimeTranscriptionResult.Commit(
-                                string.Join(" ", update.Words.Select(w => w.Text)),
-                                update.Language));
-                            break;
-
-                        case TinyAsrUpdateKind.Replace:
-                            RaiseUpdate(RealtimeTranscriptionResult.Replace(
-                                string.Join(" ", update.Words.Select(w => w.Text))));
-                            break;
-                    }
+                    Debug.WriteLine($"[Service] Auto update: Kind={update.Kind}, Text='{update.Text}', Words={update.Words?.Count}");
+                    HandleAutoUpdate(update);
                 }
             }
             else if (_recognizer is not null)
@@ -138,37 +124,87 @@ public sealed class RealtimeTranscriptionService : IRealtimeTranscriptionService
                 await foreach (var update in _recognizer.TranscribeStreamingAsync(
                     stream, cancellationToken: token))
                 {
-                    switch (update.Kind)
-                    {
-                        case TinyAsrUpdateKind.Partial:
-                            RaiseUpdate(RealtimeTranscriptionResult.Partial(update.Text));
-                            break;
-
-                        case TinyAsrUpdateKind.Commit:
-                            RaiseUpdate(RealtimeTranscriptionResult.Commit(
-                                string.Join(" ", update.Words.Select(w => w.Text))));
-                            break;
-
-                        case TinyAsrUpdateKind.Replace:
-                            RaiseUpdate(RealtimeTranscriptionResult.Replace(
-                                string.Join(" ", update.Words.Select(w => w.Text))));
-                            break;
-                    }
+                    Debug.WriteLine($"[Service] Update: Kind={update.Kind}, Text='{update.Text}', Words={update.Words?.Count}");
+                    HandleUpdate(update);
                 }
             }
+
+            Debug.WriteLine("[Service] ProcessAsync completed");
         }
         catch (OperationCanceledException)
         {
-            // Normal cancellation during stop.
+            Debug.WriteLine("[Service] ProcessAsync cancelled");
         }
         catch (Exception ex)
         {
+            Debug.WriteLine($"[Service] ProcessAsync error: {ex}");
             SetState(RealtimeTranscriptionState.Error);
             RaiseUpdate(RealtimeTranscriptionResult.Error($"Streaming failed: {ex.Message}"));
         }
     }
 
-    /// <inheritdoc />
+    private void HandleUpdate(dynamic update)
+    {
+        switch (update.Kind)
+        {
+            case TinyAsrUpdateKind.Partial:
+                RaiseUpdate(RealtimeTranscriptionResult.Partial(update.Text ?? string.Empty));
+                break;
+
+            case TinyAsrUpdateKind.Commit:
+                RaiseUpdate(RealtimeTranscriptionResult.Commit(JoinWordTexts(update.Words)));
+                break;
+
+            case TinyAsrUpdateKind.Replace:
+                RaiseUpdate(RealtimeTranscriptionResult.Replace(JoinWordTexts(update.Words)));
+                break;
+        }
+    }
+
+    private void HandleAutoUpdate(dynamic update)
+    {
+        switch (update.Kind)
+        {
+            case TinyAsrUpdateKind.Partial:
+                RaiseUpdate(RealtimeTranscriptionResult.Partial(update.Text ?? string.Empty));
+                break;
+
+            case TinyAsrUpdateKind.Commit:
+                RaiseUpdate(RealtimeTranscriptionResult.Commit(
+                    JoinWordTexts(update.Words),
+                    update.Language));
+                break;
+
+            case TinyAsrUpdateKind.Replace:
+                RaiseUpdate(RealtimeTranscriptionResult.Replace(JoinWordTexts(update.Words)));
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Joins the Text property of each word in the collection with spaces.
+    /// </summary>
+    private static string JoinWordTexts(dynamic words)
+    {
+        if (words is null)
+        {
+            return string.Empty;
+        }
+
+        var parts = new List<string>();
+        foreach (var word in (IEnumerable<object>)words)
+        {
+            dynamic d = word;
+            var text = (string?)d.Text;
+            if (!string.IsNullOrEmpty(text))
+            {
+                parts.Add(text);
+            }
+        }
+
+        return string.Join(" ", parts);
+    }
+
     public async Task StopAsync(CancellationToken cancellationToken = default)
     {
         await _lifecycleLock.WaitAsync(cancellationToken);
@@ -188,14 +224,8 @@ public sealed class RealtimeTranscriptionService : IRealtimeTranscriptionService
                 {
                     await _processingTask.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
                 }
-                catch (TimeoutException)
-                {
-                    // Ignore timeout during shutdown.
-                }
-                catch (OperationCanceledException)
-                {
-                    // Ignore.
-                }
+                catch (TimeoutException) { }
+                catch (OperationCanceledException) { }
             }
 
             DisposeRecognizers();
@@ -211,10 +241,8 @@ public sealed class RealtimeTranscriptionService : IRealtimeTranscriptionService
     {
         _recognizer?.Dispose();
         _recognizer = null;
-
         _autoRecognizer?.Dispose();
         _autoRecognizer = null;
-
         _sessionCts?.Dispose();
         _sessionCts = null;
         _processingTask = null;
@@ -257,7 +285,6 @@ public sealed class RealtimeTranscriptionService : IRealtimeTranscriptionService
         UpdateReceived?.Invoke(this, result);
     }
 
-    /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         await StopAsync();
