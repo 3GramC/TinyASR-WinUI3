@@ -29,7 +29,6 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
@@ -42,9 +41,7 @@
                     Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                     TextWrapping="Wrap"/>
 
-                <controls:RealtimeOutputControl x:Name="RealtimeOutput" Grid.Row="2"/>
-
-                <controls:TranscriptionEditorControl x:Name="Editor" Grid.Row="3"/>
+                <controls:TranscriptionEditorControl x:Name="Editor" Grid.Row="2"/>
             </Grid>
         </Grid>
 

@@ -46,9 +46,9 @@ public sealed partial class MainPage : Page
         Sidebar.RealtimeViewModel = RealtimeViewModel;
 
         AudioInput.ViewModel = ViewModel;
-        Editor.ViewModel = ViewModel;
 
-        RealtimeOutput.RealtimeViewModel = RealtimeViewModel;
+        Editor.ViewModel = ViewModel;
+        Editor.RealtimeViewModel = RealtimeViewModel;
 
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;

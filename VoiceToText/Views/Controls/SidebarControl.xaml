@@ -70,7 +70,7 @@
                                     Background="Transparent"
                                     BorderThickness="0"
                                     Padding="4"
-                                    Command="{Binding ElementName=RootControl, Path=ViewModel.CheckLanguageModelCommand}"
+                                    Command="{Binding ElementName=RootControl, Path=ViewModel.DownloadLanguageModelCommand}"
                                     CommandParameter="{x:Bind}"
                                     Visibility="{x:Bind IsAvailable, Converter={StaticResource InverseBoolToVisibilityConverter}}"
                                     ToolTipService.ToolTip="Model file not found locally">

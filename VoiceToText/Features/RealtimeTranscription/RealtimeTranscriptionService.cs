@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Telegram.TinyASR;
@@ -46,6 +45,9 @@ public sealed class RealtimeTranscriptionService : IRealtimeTranscriptionService
             {
                 return;
             }
+
+            DisposeRecognizers();
+            _capture.Reset();
 
             SetState(RealtimeTranscriptionState.Listening);
 
@@ -215,8 +217,9 @@ public sealed class RealtimeTranscriptionService : IRealtimeTranscriptionService
                 return;
             }
 
+            // Complete the audio channel first so ReadAllAsync finishes naturally
+            // without throwing TaskCanceledException in the debugger.
             _capture.Stop();
-            _sessionCts?.Cancel();
 
             if (_processingTask is not null)
             {
@@ -228,7 +231,12 @@ public sealed class RealtimeTranscriptionService : IRealtimeTranscriptionService
                 catch (OperationCanceledException) { }
             }
 
+            // Cancel the token after the processing task has stopped.
+            _sessionCts?.Cancel();
+
             DisposeRecognizers();
+            _capture.Reset();
+
             SetState(RealtimeTranscriptionState.Stopped);
         }
         finally
@@ -241,10 +249,13 @@ public sealed class RealtimeTranscriptionService : IRealtimeTranscriptionService
     {
         _recognizer?.Dispose();
         _recognizer = null;
+
         _autoRecognizer?.Dispose();
         _autoRecognizer = null;
+
         _sessionCts?.Dispose();
         _sessionCts = null;
+
         _processingTask = null;
     }
 

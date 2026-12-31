@@ -33,7 +33,6 @@ public sealed class MicrophoneCapture : IAsyncDisposable
             return;
         }
 
-        // Log available recording devices.
         Debug.WriteLine($"[Mic] DeviceCount={WaveIn.DeviceCount}");
         for (var i = 0; i < WaveIn.DeviceCount; i++)
         {
@@ -63,6 +62,7 @@ public sealed class MicrophoneCapture : IAsyncDisposable
 
     /// <summary>
     /// Returns an asynchronous stream of mono float audio chunks.
+    /// Completes naturally when the channel is completed by Stop/Reset.
     /// </summary>
     public async IAsyncEnumerable<ReadOnlyMemory<float>> ReadAllAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
@@ -75,9 +75,12 @@ public sealed class MicrophoneCapture : IAsyncDisposable
 
         Debug.WriteLine("[Mic] ReadAllAsync started");
 
-        await foreach (var chunk in _channel.Reader.ReadAllAsync(cancellationToken))
+        while (await _channel.Reader.WaitToReadAsync(cancellationToken))
         {
-            yield return chunk;
+            while (_channel.Reader.TryRead(out var chunk))
+            {
+                yield return chunk;
+            }
         }
 
         Debug.WriteLine("[Mic] ReadAllAsync completed");
@@ -106,14 +109,42 @@ public sealed class MicrophoneCapture : IAsyncDisposable
         Debug.WriteLine("[Mic] Stop called");
     }
 
+    /// <summary>
+    /// Releases the current recording device and channel so that
+    /// the next <see cref="Start"/> creates a fresh session.
+    /// </summary>
+    public void Reset()
+    {
+        if (_waveIn is not null)
+        {
+            _waveIn.DataAvailable -= OnDataAvailable;
+            _waveIn.RecordingStopped -= OnRecordingStopped;
+
+            try
+            {
+                _waveIn.StopRecording();
+            }
+            catch
+            {
+                // Ignore errors during reset.
+            }
+
+            _waveIn.Dispose();
+            _waveIn = null;
+        }
+
+        _channel?.Writer.TryComplete();
+        _channel = null;
+
+        Debug.WriteLine("[Mic] Reset called");
+    }
+
     private void OnDataAvailable(object? sender, WaveInEventArgs e)
     {
         if (_channel is null || e.BytesRecorded <= 0)
         {
             return;
         }
-
-        Debug.WriteLine($"[Mic] Bytes={e.BytesRecorded}");
 
         var sampleCount = e.BytesRecorded / 2;
         var pcm16 = new short[sampleCount];
@@ -135,10 +166,6 @@ public sealed class MicrophoneCapture : IAsyncDisposable
         {
             Debug.WriteLine($"[Mic] RecordingStopped with error: {e.Exception}");
         }
-        else
-        {
-            Debug.WriteLine("[Mic] RecordingStopped normally");
-        }
 
         _channel?.Writer.TryComplete();
     }
@@ -146,27 +173,7 @@ public sealed class MicrophoneCapture : IAsyncDisposable
     /// <inheritdoc />
     public ValueTask DisposeAsync()
     {
-        if (_waveIn is not null)
-        {
-            _waveIn.DataAvailable -= OnDataAvailable;
-            _waveIn.RecordingStopped -= OnRecordingStopped;
-
-            try
-            {
-                _waveIn.StopRecording();
-            }
-            catch
-            {
-                // Ignore.
-            }
-
-            _waveIn.Dispose();
-            _waveIn = null;
-        }
-
-        _channel?.Writer.TryComplete();
-        _channel = null;
-
+        Reset();
         return ValueTask.CompletedTask;
     }
 }

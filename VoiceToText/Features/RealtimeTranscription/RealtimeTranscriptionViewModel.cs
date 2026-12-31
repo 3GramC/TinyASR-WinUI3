@@ -53,6 +53,13 @@ public partial class RealtimeTranscriptionViewModel : ViewModelBase, IAsyncDispo
     [ObservableProperty]
     private bool _isTranscribing;
 
+    /// <summary>
+    /// True when the current (or last) realtime session has produced text.
+    /// Keeps the realtime text visible after Stop until a new session starts.
+    /// </summary>
+    [ObservableProperty]
+    private bool _hasRealtimeText;
+
     [ObservableProperty]
     private RealtimeTranscriptionState _state = RealtimeTranscriptionState.Idle;
 
@@ -81,6 +88,7 @@ public partial class RealtimeTranscriptionViewModel : ViewModelBase, IAsyncDispo
         LiveText = string.Empty;
         CommittedText = string.Empty;
         DetectedLanguage = null;
+        HasRealtimeText = false;
         StatusMessage = "Starting...";
 
         var options = new RealtimeTranscriptionOptions
@@ -115,11 +123,13 @@ public partial class RealtimeTranscriptionViewModel : ViewModelBase, IAsyncDispo
             {
                 case RealtimeUpdateKind.Partial:
                     LiveText = result.Text;
+                    HasRealtimeText = true;
                     break;
 
                 case RealtimeUpdateKind.Commit:
                     AppendCommitted(result.Text);
                     LiveText = string.Empty;
+                    HasRealtimeText = true;
                     if (!string.IsNullOrWhiteSpace(result.Language))
                     {
                         DetectedLanguage = result.Language;
@@ -129,6 +139,7 @@ public partial class RealtimeTranscriptionViewModel : ViewModelBase, IAsyncDispo
                 case RealtimeUpdateKind.Replace:
                     CommittedText = result.Text;
                     LiveText = string.Empty;
+                    HasRealtimeText = true;
                     break;
 
                 case RealtimeUpdateKind.Error:

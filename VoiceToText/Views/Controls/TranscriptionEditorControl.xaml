@@ -95,7 +95,7 @@
 
                 <TextBox
                     Grid.Column="1"
-                    Text="{x:Bind ViewModel.TranscribedText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    Text="{x:Bind DisplayText, Mode=OneWay}"
                     AcceptsReturn="True"
                     TextWrapping="Wrap"
                     IsReadOnly="False"
