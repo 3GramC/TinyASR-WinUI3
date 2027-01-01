@@ -1,8 +1,10 @@
-# VoiceToText
+# TinyASR-WinUI3
 
-A Windows desktop application (WinUI 3 / C# / .NET 10) that converts speech to text
-with the TinyASR recognition engine — from **audio files** and from **live microphone
-recording** — fully offline, and exports the result as a `.txt` file.
+A native Windows desktop application bringing Telegram's TinyASR speech recognition
+engine to WinUI 3, with offline file transcription and real-time microphone
+recognition. Recognition results can be exported as a `.txt` file.
+
+![App screenshot](Docs/screenshot.svg)
 
 ## Features
 
@@ -18,6 +20,11 @@ recording** — fully offline, and exports the result as a `.txt` file.
   drag-and-drop input area, transcription editor with line numbers, status bar.
 - **Supported audio formats** — MP3, WAV, FLAC, M4A, AAC, OGG, Opus, AIFF, WebM.
 - **UTF-8 `.txt` export.**
+
+> **Note on Auto-detect:** TinyLID (`tinylid.bin.gz`) only *identifies* the spoken
+> language. The speech recognition model pack for that language is still required —
+> e.g. if Persian is auto-detected, the `en-fa` model pack must be present. You can
+> simply keep all packs you might need alongside `tinylid.bin.gz`.
 
 ## Requirements
 
@@ -76,6 +83,17 @@ need the pack(s) for the language(s) you actually use, plus the shared files.
 3. Speak — the recognized text appears live in the realtime output area.
 4. Click the microphone button again to stop.
 
+## Audio decoding
+
+- **File transcription:** audio decoding of the supported formats (MP3, WAV, FLAC,
+  M4A, AAC, OGG, Opus, AIFF, WebM) is handled **inside the Telegram.TinyASR.Net
+  library itself** — files are passed to `TranscribeFileAsync` as-is, so no FFmpeg or
+  external decoder is needed.
+- **Realtime transcription:** [NAudio](https://github.com/naudio/NAudio) captures the
+  microphone at 16 kHz mono 16-bit PCM; a small built-in `AudioFormatConverter`
+  (channel down-mix + linear resampling) then converts it to the mono float PCM
+  format TinyASR expects.
+
 ## Project structure
 
 - `Features/RealtimeTranscription/` — realtime microphone capture (NAudio) and
@@ -90,14 +108,16 @@ need the pack(s) for the language(s) you actually use, plus the shared files.
 - `Infrastructure/` — file picker, settings persistence, dispatcher helper.
 - `Converters/` — XAML value converters.
 - `Models/` — shared data types (language catalog, settings, results).
+- `Docs/` — documentation assets (screenshot).
 - `tinyasr-models/` — local TinyASR model files (not committed to Git).
 
 ## Tech stack
 
 - WinUI 3 / Windows App SDK 2.7.2
 - CommunityToolkit.Mvvm 8.3.2
-- Telegram.TinyASR.Net 1.3.1
-- NAudio 2.2.1 (microphone capture)
+- Telegram.TinyASR.Net 1.3.1 — recognition engine **and built-in audio decoding**
+  for file transcription (no FFmpeg required)
+- NAudio 2.2.1 — microphone capture and PCM conversion for realtime transcription
 
 ## License
 
