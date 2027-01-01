@@ -19,7 +19,6 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
-                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
             <!-- App header -->
@@ -118,17 +117,6 @@
                     TextAlignment="Center"
                     TextWrapping="Wrap"/>
             </StackPanel>
-
-            <!-- Settings (bottom of sidebar) -->
-            <Button
-                Grid.Row="3"
-                Style="{StaticResource SecondaryButtonStyle}"
-                HorizontalAlignment="Stretch">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <FontIcon Glyph="&#xE713;" FontSize="16"/>
-                    <TextBlock Text="Settings" VerticalAlignment="Center"/>
-                </StackPanel>
-            </Button>
         </Grid>
     </Border>
 </UserControl>

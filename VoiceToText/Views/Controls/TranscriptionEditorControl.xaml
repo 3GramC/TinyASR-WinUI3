@@ -54,60 +54,26 @@
                                 <TextBlock Text="Save" VerticalAlignment="Center"/>
                             </StackPanel>
                         </SplitButton>
-
-                        <Button x:Name="ExpandButton" Style="{StaticResource ToolbarButtonStyle}">
-                            <FontIcon Glyph="&#xE740;" FontSize="14"/>
-                        </Button>
                     </StackPanel>
                 </Grid>
             </Border>
 
-            <!-- Editor body -->
-            <Grid Grid.Row="1">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="48"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-
-                <Border
-                    Grid.Column="0"
-                    Background="{StaticResource GutterBackgroundBrush}"
-                    BorderBrush="{StaticResource CardBorderBrush}"
-                    BorderThickness="0,0,1,0">
-                    <TextBlock
-                        FontFamily="Consolas"
-                        FontSize="14"
-                        Foreground="{StaticResource LineNumberBrush}"
-                        Padding="10,11,0,0"
-                        xml:space="preserve">1
-2
-3
-4
-5
-6
-7
-8
-9
-10
-11
-12</TextBlock>
-                </Border>
-
-                <TextBox
-                    Grid.Column="1"
-                    Text="{x:Bind DisplayText, Mode=OneWay}"
-                    AcceptsReturn="True"
-                    TextWrapping="Wrap"
-                    IsReadOnly="False"
-                    IsSpellCheckEnabled="False"
-                    PlaceholderText="Transcription result will appear here..."
-                    FontFamily="Consolas"
-                    FontSize="14"
-                    BorderThickness="0"
-                    Background="Transparent"
-                    Padding="12,10"
-                    ScrollViewer.VerticalScrollBarVisibility="Auto"/>
-            </Grid>
+            <!-- Editor body (no line-number gutter) -->
+            <TextBox
+                Grid.Row="1"
+                Text="{x:Bind DisplayText, Mode=OneWay}"
+                AcceptsReturn="True"
+                TextWrapping="Wrap"
+                IsReadOnly="False"
+                IsSpellCheckEnabled="False"
+                PlaceholderText="Transcription result will appear here..."
+                FontFamily="Consolas"
+                FontSize="14"
+                BorderThickness="0"
+                Background="Transparent"
+                Padding="12,10"
+                ScrollViewer.VerticalScrollBarVisibility="Auto"
+                ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
         </Grid>
     </Border>
 </UserControl>

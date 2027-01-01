@@ -1,7 +1,9 @@
 using System.ComponentModel;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using VoiceToText.Features.RealtimeTranscription;
 using VoiceToText.ViewModels;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage.Pickers;
 
 namespace VoiceToText.Views.Controls;
@@ -101,6 +103,19 @@ public sealed partial class TranscriptionEditorControl : UserControl, INotifyPro
     private void OnPropertyChanged(string propertyName)
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+    }
+
+    private void OnCopyClick(object sender, RoutedEventArgs e)
+    {
+        var text = DisplayText;
+        if (string.IsNullOrEmpty(text))
+        {
+            return;
+        }
+
+        var dataPackage = new DataPackage();
+        dataPackage.SetText(text);
+        Clipboard.SetContent(dataPackage);
     }
 
     private async void OnSaveTxtClick(object sender, SplitButtonClickEventArgs e)
